@@ -22,6 +22,26 @@ func NewCompanyService(avClient *client.AlphaVantageClient) *CompanyService {
 	}
 }
 
+// GetIncomeStatement fetches the income statement of a company from AlphaVantage given its ticker
+func (s *CompanyService) GetIncomeStatement(ticker string) ([]byte, error) {
+	return s.avClient.Call("INCOME_STATEMENT", map[string]string{"symbol": ticker})
+}
+
+// GetBalanceSheet fetches the balance sheet of a company from AlphaVantage given its ticker
+func (s *CompanyService) GetBalanceSheet(ticker string) ([]byte, error) {
+	return s.avClient.Call("BALANCE_SHEET", map[string]string{"symbol": ticker})
+}
+
+// GetCashFlow fetches the cash flow of a company from AlphaVantage given its ticker
+func (s *CompanyService) GetCashFlow(ticker string) ([]byte, error) {
+	return s.avClient.Call("CASH_FLOW", map[string]string{"symbol": ticker})
+}
+
+// GetCompanyOverview fetches the overview of a company from AlphaVantage given its ticker
+func (s *CompanyService) GetCompanyOverview(ticker string) ([]byte, error) {
+	return s.avClient.Call("OVERVIEW", map[string]string{"symbol": ticker})
+}
+
 // GetTradableCompanies fetches and parses the list of tradable companies, optionally filtering by ticker
 func (s *CompanyService) GetTradableCompanies(tickerFilter string) ([]model.Company, error) {
 	data, err := s.avClient.Call("LISTING_STATUS", nil)

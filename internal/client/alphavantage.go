@@ -3,7 +3,7 @@ package client
 import (
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 )
@@ -38,8 +38,9 @@ func (c *AlphaVantageClient) Call(function string, extraParams map[string]string
 		q.Set(k, v)
 	}
 	u.RawQuery = q.Encode()
-	log.Printf("Making request to: %s", u.String())
-	resp, err := c.HTTPClient.Get("https://www.alphavantage.co/query?function=LISTING_STATUS&apikey=demo")
+	slog.Info("Making request to Alpha vantage client",
+		slog.String("url", u.String()))
+	resp, err := c.HTTPClient.Get(u.String())
 	if err != nil {
 		return nil, fmt.Errorf("failed to make request: %w", err)
 	}
@@ -54,7 +55,8 @@ func (c *AlphaVantageClient) Call(function string, extraParams map[string]string
 		return nil, fmt.Errorf("failed to read response body: %w", err)
 	}
 
-	log.Printf("Request was successful to: %s", resp.Status)
+	slog.Info("Request was successful",
+		slog.String("status", resp.Status))
 
 	return body, nil
 }

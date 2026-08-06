@@ -6,19 +6,30 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/joho/godotenv"
+
 	"StockAnalyzer/internal/client"
+	"StockAnalyzer/internal/config"
 	"StockAnalyzer/internal/handler"
 	"StockAnalyzer/internal/logger"
 	"StockAnalyzer/internal/service"
 )
 
 func main() {
+	// Load .env file for local development
+	if err := godotenv.Load(); err != nil {
+		slog.Warn("No .env file found, using system environment variables")
+	}
 
 	jsonLogger := logger.New()
 	slog.SetDefault(jsonLogger)
 
-	// Initialize AlphaVantage client
-	avClient := client.NewAlphaVantageClient("demo")
+	// Load configuration from environment variables
+	cfg := config.Load()
+
+	// Initialize AlphaVantage client with config
+	avClient := client.NewAlphaVantageClient(cfg.AlphaVantage.APIKey)
+	avClient.BaseURL = cfg.AlphaVantage.Host
 
 	// Initialize service with dependencies
 	companyService := service.NewCompanyService(avClient)
@@ -29,10 +40,10 @@ func main() {
 	mux := http.NewServeMux()
 
 	// Register routes
-	mux.HandleFunc("GET /", h.HelloHandler)
-	mux.HandleFunc("GET /income-statement/{ticker}", h.IncomeStatementHandler)
-	mux.HandleFunc("GET /balance-sheet/{ticker}", h.BalanceSheetHandler)
-	mux.HandleFunc("GET /cash-flow/{ticker}", h.CashFlowHandler)
+	mux.HandleFunc("GET /companies/{ticker}/income-statement", h.IncomeStatementHandler)
+	mux.HandleFunc("GET /companies/{ticker}/balance-sheet", h.BalanceSheetHandler)
+	mux.HandleFunc("GET /companies/{ticker}/cash-flow", h.CashFlowHandler)
+	mux.HandleFunc("GET /companies/{ticker}/overview", h.CompanyOverviewHandler)
 	mux.HandleFunc("GET /tradable-companies", h.TradableCompaniesHandler)
 
 	handler := logger.LoggingMiddleware(mux)
