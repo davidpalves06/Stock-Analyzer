@@ -37,16 +37,17 @@ func main() {
 
 	// Initialize handlers with dependencies
 	companyStore := storage.NewCompanyFileStore("companies")
-	h := handler.New(companyService, companyStore)
+	h, err := handler.New(companyService, companyStore)
+	if err != nil {
+		log.Fatalf("Failed to initialize handlers: %v", err)
+	}
 
 	mux := http.NewServeMux()
 
 	// Register routes
-	mux.HandleFunc("GET /companies/{ticker}/detailed", h.DetailedCompanyHandler)
-	mux.HandleFunc("GET /companies/{ticker}/income-statement", h.IncomeStatementHandler)
-	mux.HandleFunc("GET /companies/{ticker}/balance-sheet", h.BalanceSheetHandler)
-	mux.HandleFunc("GET /companies/{ticker}/cash-flow", h.CashFlowHandler)
-	mux.HandleFunc("GET /companies/{ticker}/overview", h.CompanyOverviewHandler)
+	mux.HandleFunc("POST /company/{ticker}/earnings", h.EarningsHandler)
+	mux.HandleFunc("POST /company/{ticker}/overview", h.OverviewHandler)
+	mux.HandleFunc("GET /company/{ticker}/detailed", h.DetailedCompanyHandler)
 	mux.HandleFunc("GET /tradable-companies", h.TradableCompaniesHandler)
 
 	handler := logger.LoggingMiddleware(mux)
@@ -55,7 +56,7 @@ func main() {
 		"address", ":8080",
 		slog.Time("startTime", time.Now()))
 
-	err := http.ListenAndServe(":8080", handler)
+	err = http.ListenAndServe(":8080", handler)
 	if err != nil {
 		log.Fatalf("Server failed to start: %v", err)
 	}

@@ -9,14 +9,41 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 )
 
 // DetailedCompany contains the four AlphaVantage datasets for a company.
 type DetailedCompany struct {
-	Overview        model.CompanyOverview `json:"overview"`
-	IncomeStatement model.IncomeStatement `json:"income_statement"`
-	BalanceSheet    model.BalanceSheet    `json:"balance_sheet"`
-	CashFlow        model.CashFlow        `json:"cash_flow"`
+	Overview          *model.CompanyOverview `json:"overview"`
+	IncomeStatement   *model.IncomeStatement `json:"income_statement"`
+	BalanceSheet      *model.BalanceSheet    `json:"balance_sheet"`
+	CashFlow          *model.CashFlow        `json:"cash_flow"`
+	OverviewUpdatedAt *time.Time             `json:"overview_updated_at"`
+	EarningsUpdatedAt *time.Time             `json:"earnings_updated_at"`
+}
+
+// GetEarnings fetches the income statement, balance sheet, and cash flow of a company.
+func (s *CompanyService) GetEarnings(ticker string) (model.CompanyEarnings, error) {
+	incomeStatement, err := s.GetIncomeStatement(ticker)
+	if err != nil {
+		return model.CompanyEarnings{}, fmt.Errorf("failed to fetch income statement: %w", err)
+	}
+
+	balanceSheet, err := s.GetBalanceSheet(ticker)
+	if err != nil {
+		return model.CompanyEarnings{}, fmt.Errorf("failed to fetch balance sheet: %w", err)
+	}
+
+	cashFlow, err := s.GetCashFlow(ticker)
+	if err != nil {
+		return model.CompanyEarnings{}, fmt.Errorf("failed to fetch cash flow: %w", err)
+	}
+
+	return model.CompanyEarnings{
+		IncomeStatement: incomeStatement,
+		BalanceSheet:    balanceSheet,
+		CashFlow:        cashFlow,
+	}, nil
 }
 
 // CompanyService handles business logic related to companies
@@ -114,10 +141,10 @@ func (s *CompanyService) GetDetailedCompany(ticker string) (DetailedCompany, err
 	}
 
 	return DetailedCompany{
-		Overview:        overview,
-		IncomeStatement: incomeStatement,
-		BalanceSheet:    balanceSheet,
-		CashFlow:        cashFlow,
+		Overview:        &overview,
+		IncomeStatement: &incomeStatement,
+		BalanceSheet:    &balanceSheet,
+		CashFlow:        &cashFlow,
 	}, nil
 }
 
