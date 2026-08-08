@@ -9,6 +9,8 @@ vendor/
 # Editor
 .vscode/
 
+.agents/
+companies/ 
 # OS
 *.swp
 *~

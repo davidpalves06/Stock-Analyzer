@@ -5,10 +5,19 @@ import (
 	"StockAnalyzer/internal/model"
 	"bytes"
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
 )
+
+// DetailedCompany contains the four AlphaVantage datasets for a company.
+type DetailedCompany struct {
+	Overview        model.CompanyOverview `json:"overview"`
+	IncomeStatement model.IncomeStatement `json:"income_statement"`
+	BalanceSheet    model.BalanceSheet    `json:"balance_sheet"`
+	CashFlow        model.CashFlow        `json:"cash_flow"`
+}
 
 // CompanyService handles business logic related to companies
 type CompanyService struct {
@@ -22,24 +31,94 @@ func NewCompanyService(avClient *client.AlphaVantageClient) *CompanyService {
 	}
 }
 
-// GetIncomeStatement fetches the income statement of a company from AlphaVantage given its ticker
-func (s *CompanyService) GetIncomeStatement(ticker string) ([]byte, error) {
-	return s.avClient.Call("INCOME_STATEMENT", map[string]string{"symbol": ticker})
+// GetIncomeStatement fetches and parses the income statement of a company from AlphaVantage.
+func (s *CompanyService) GetIncomeStatement(ticker string) (model.IncomeStatement, error) {
+	data, err := s.avClient.Call("INCOME_STATEMENT", map[string]string{"symbol": ticker})
+	if err != nil {
+		return model.IncomeStatement{}, err
+	}
+
+	var incomeStatement model.IncomeStatement
+	if err := json.Unmarshal(data, &incomeStatement); err != nil {
+		return model.IncomeStatement{}, fmt.Errorf("failed to parse income statement: %w", err)
+	}
+
+	return incomeStatement, nil
 }
 
-// GetBalanceSheet fetches the balance sheet of a company from AlphaVantage given its ticker
-func (s *CompanyService) GetBalanceSheet(ticker string) ([]byte, error) {
-	return s.avClient.Call("BALANCE_SHEET", map[string]string{"symbol": ticker})
+// GetBalanceSheet fetches and parses the balance sheet of a company from AlphaVantage.
+func (s *CompanyService) GetBalanceSheet(ticker string) (model.BalanceSheet, error) {
+	data, err := s.avClient.Call("BALANCE_SHEET", map[string]string{"symbol": ticker})
+	if err != nil {
+		return model.BalanceSheet{}, err
+	}
+
+	var balanceSheet model.BalanceSheet
+	if err := json.Unmarshal(data, &balanceSheet); err != nil {
+		return model.BalanceSheet{}, fmt.Errorf("failed to parse balance sheet: %w", err)
+	}
+
+	return balanceSheet, nil
 }
 
-// GetCashFlow fetches the cash flow of a company from AlphaVantage given its ticker
-func (s *CompanyService) GetCashFlow(ticker string) ([]byte, error) {
-	return s.avClient.Call("CASH_FLOW", map[string]string{"symbol": ticker})
+// GetCashFlow fetches and parses the cash flow of a company from AlphaVantage.
+func (s *CompanyService) GetCashFlow(ticker string) (model.CashFlow, error) {
+	data, err := s.avClient.Call("CASH_FLOW", map[string]string{"symbol": ticker})
+	if err != nil {
+		return model.CashFlow{}, err
+	}
+
+	var cashFlow model.CashFlow
+	if err := json.Unmarshal(data, &cashFlow); err != nil {
+		return model.CashFlow{}, fmt.Errorf("failed to parse cash flow: %w", err)
+	}
+
+	return cashFlow, nil
 }
 
-// GetCompanyOverview fetches the overview of a company from AlphaVantage given its ticker
-func (s *CompanyService) GetCompanyOverview(ticker string) ([]byte, error) {
-	return s.avClient.Call("OVERVIEW", map[string]string{"symbol": ticker})
+// GetCompanyOverview fetches and parses the overview of a company from AlphaVantage.
+func (s *CompanyService) GetCompanyOverview(ticker string) (model.CompanyOverview, error) {
+	data, err := s.avClient.Call("OVERVIEW", map[string]string{"symbol": ticker})
+	if err != nil {
+		return model.CompanyOverview{}, err
+	}
+
+	var overview model.CompanyOverview
+	if err := json.Unmarshal(data, &overview); err != nil {
+		return model.CompanyOverview{}, fmt.Errorf("failed to parse company overview: %w", err)
+	}
+
+	return overview, nil
+}
+
+// GetDetailedCompany fetches all available company datasets from AlphaVantage.
+func (s *CompanyService) GetDetailedCompany(ticker string) (DetailedCompany, error) {
+	overview, err := s.GetCompanyOverview(ticker)
+	if err != nil {
+		return DetailedCompany{}, fmt.Errorf("failed to fetch company overview: %w", err)
+	}
+
+	incomeStatement, err := s.GetIncomeStatement(ticker)
+	if err != nil {
+		return DetailedCompany{}, fmt.Errorf("failed to fetch income statement: %w", err)
+	}
+
+	balanceSheet, err := s.GetBalanceSheet(ticker)
+	if err != nil {
+		return DetailedCompany{}, fmt.Errorf("failed to fetch balance sheet: %w", err)
+	}
+
+	cashFlow, err := s.GetCashFlow(ticker)
+	if err != nil {
+		return DetailedCompany{}, fmt.Errorf("failed to fetch cash flow: %w", err)
+	}
+
+	return DetailedCompany{
+		Overview:        overview,
+		IncomeStatement: incomeStatement,
+		BalanceSheet:    balanceSheet,
+		CashFlow:        cashFlow,
+	}, nil
 }
 
 // GetTradableCompanies fetches and parses the list of tradable companies, optionally filtering by ticker

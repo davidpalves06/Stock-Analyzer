@@ -13,6 +13,7 @@ import (
 	"StockAnalyzer/internal/handler"
 	"StockAnalyzer/internal/logger"
 	"StockAnalyzer/internal/service"
+	"StockAnalyzer/internal/storage"
 )
 
 func main() {
@@ -35,11 +36,13 @@ func main() {
 	companyService := service.NewCompanyService(avClient)
 
 	// Initialize handlers with dependencies
-	h := handler.New(companyService)
+	companyStore := storage.NewCompanyFileStore("companies")
+	h := handler.New(companyService, companyStore)
 
 	mux := http.NewServeMux()
 
 	// Register routes
+	mux.HandleFunc("GET /companies/{ticker}/detailed", h.DetailedCompanyHandler)
 	mux.HandleFunc("GET /companies/{ticker}/income-statement", h.IncomeStatementHandler)
 	mux.HandleFunc("GET /companies/{ticker}/balance-sheet", h.BalanceSheetHandler)
 	mux.HandleFunc("GET /companies/{ticker}/cash-flow", h.CashFlowHandler)
