@@ -1,9 +1,12 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --color-primary: #1b98e0;
   --color-secondary: #f7fff7;
   --color-background: #f7fff7;
+  --color-card: #ffffff;
   --color-foreground: #14213d;
   --color-muted: #e8f1f5;
   --color-muted-foreground: #536777;
@@ -11,6 +14,7 @@
   --color-ring: #1b98e0;
 
   --background: var(--color-background);
+  --card: var(--color-card);
   --foreground: var(--color-foreground);
   --primary: var(--color-primary);
   --primary-foreground: #ffffff;
@@ -24,8 +28,24 @@
   --radius: 0.5rem;
 }
 
+.dark {
+  --background: #101a22;
+  --card: #172630;
+  --foreground: #edf6f8;
+  --primary-foreground: #ffffff;
+  --secondary: #243944;
+  --secondary-foreground: #edf6f8;
+  --muted: #20333e;
+  --muted-foreground: #a8bcc5;
+  --border: #2c444f;
+  --input: #2c444f;
+  --ring: #5db9ec;
+  color-scheme: dark;
+}
+
 @theme inline {
   --color-background: var(--background);
+  --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
