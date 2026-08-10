@@ -90,15 +90,15 @@ export function Sidebar({ onLogout }: SidebarProps) {
         <div className="flex items-center gap-3">
           <div
             aria-hidden="true"
-            className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm"
+            className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm md:size-10"
           >
-            <BarChart3 className="size-5" strokeWidth={2.25} />
+            <BarChart3 className="size-6 md:size-5" strokeWidth={2.25} />
           </div>
           <div>
-            <p className="text-sm font-semibold tracking-tight text-foreground">
+            <p className="text-base font-semibold tracking-tight text-foreground md:text-sm">
               Stock-Analyzer
             </p>
-            <p className="text-xs text-muted-foreground">Market insights</p>
+            <p className="text-sm text-muted-foreground md:text-xs">Market insights</p>
           </div>
         </div>
 
@@ -129,13 +129,13 @@ export function Sidebar({ onLogout }: SidebarProps) {
           <p className="mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Workspace
           </p>
-          <ul className="grid grid-cols-2 gap-1.5 md:block md:space-y-1.5">
+          <ul className="space-y-1.5">
             {navigationItems.map(({ label, path, icon: Icon }) => (
               <li key={label}>
                 <NavLink
                   className={({ isActive }) =>
                     cn(
-                      "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                      "flex min-h-14 w-full items-center gap-3 rounded-lg px-4 text-left text-base font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:min-h-11 md:px-3 md:text-sm",
                       isActive
                         ? "bg-primary/10 text-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -145,7 +145,7 @@ export function Sidebar({ onLogout }: SidebarProps) {
                   onClick={() => setIsMobileMenuOpen(false)}
                   to={path}
                 >
-                  <Icon aria-hidden="true" className="size-4.5 shrink-0" />
+                  <Icon aria-hidden="true" className="size-5 shrink-0 md:size-4.5" />
                   <span>{label}</span>
                 </NavLink>
               </li>
@@ -153,7 +153,7 @@ export function Sidebar({ onLogout }: SidebarProps) {
           </ul>
         </nav>
 
-        <div className="relative mt-6 border-t border-border p-3 md:mt-auto md:p-4">
+        <div className="relative mt-auto border-t border-border p-3 pt-6 md:p-4 md:pt-4">
           <div className="mb-3 flex items-center justify-between gap-3 px-2">
             <span className="flex items-center gap-2 text-sm font-medium text-foreground">
               {theme === "dark" ? (
