@@ -12,6 +12,7 @@ import (
 	"StockAnalyzer/internal/config"
 	"StockAnalyzer/internal/handler"
 	"StockAnalyzer/internal/logger"
+	"StockAnalyzer/internal/middleware"
 	"StockAnalyzer/internal/service"
 	"StockAnalyzer/internal/storage"
 )
@@ -37,7 +38,8 @@ func main() {
 
 	// Initialize handlers with dependencies
 	companyStore := storage.NewCompanyFileStore("companies")
-	h, err := handler.New(companyService, companyStore)
+	tradableStore := storage.NewTradableCompaniesFileStore("companies")
+	h, err := handler.New(companyService, companyStore, tradableStore)
 	if err != nil {
 		log.Fatalf("Failed to initialize handlers: %v", err)
 	}
@@ -50,7 +52,7 @@ func main() {
 	mux.HandleFunc("GET /company/{ticker}/detailed", h.DetailedCompanyHandler)
 	mux.HandleFunc("GET /tradable-companies", h.TradableCompaniesHandler)
 
-	handler := logger.LoggingMiddleware(mux)
+	handler := logger.LoggingMiddleware(middleware.CORSMiddleware(mux))
 
 	slog.Info("Starting server on :8080",
 		"address", ":8080",

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -17,24 +18,35 @@ type DetailedCompanyStore interface {
 	Save(ticker string, document []byte) error
 }
 
+// TradableCompaniesStore persists and retrieves the complete tradable-company CSV.
+type TradableCompaniesStore interface {
+	Load() ([]byte, error)
+	Save(document []byte) error
+}
+
 // Handler holds dependencies for HTTP handlers
 type Handler struct {
 	CompanyService *service.CompanyService
 	CompanyStore   DetailedCompanyStore
+	TradableStore  TradableCompaniesStore
 }
 
 // New creates a new Handler with the given dependencies.
-func New(companyService *service.CompanyService, companyStore DetailedCompanyStore) (*Handler, error) {
+func New(companyService *service.CompanyService, companyStore DetailedCompanyStore, tradableStore TradableCompaniesStore) (*Handler, error) {
 	if companyService == nil {
 		return nil, fmt.Errorf("company service is required")
 	}
 	if companyStore == nil {
 		return nil, fmt.Errorf("company store is required")
 	}
+	if tradableStore == nil {
+		return nil, fmt.Errorf("tradable companies store is required")
+	}
 
 	return &Handler{
 		CompanyService: companyService,
 		CompanyStore:   companyStore,
+		TradableStore:  tradableStore,
 	}, nil
 }
 
@@ -214,17 +226,47 @@ func writeJSON(w http.ResponseWriter, value any) {
 // TradableCompaniesHandler calls the CompanyService to get the list of tradable companies
 func (h *Handler) TradableCompaniesHandler(w http.ResponseWriter, r *http.Request) {
 	tickerFilter := r.URL.Query().Get("ticker")
-	slog.Info("handling tradable companies request", "tickerFilter", tickerFilter)
+	maxResults := 0
+	maxResultsParam := r.URL.Query().Get("maxResults")
+	if maxResultsParam != "" {
+		parsedMaxResults, err := strconv.Atoi(maxResultsParam)
+		if err != nil || parsedMaxResults <= 0 {
+			http.Error(w, "maxResults must be a positive integer", http.StatusBadRequest)
+			return
+		}
+		maxResults = parsedMaxResults
+	}
+	slog.Info("handling tradable companies request", "tickerFilter", tickerFilter, "maxResults", maxResults)
 
-	slog.Debug("fetching tradable companies from company service", "tickerFilter", tickerFilter)
-	companies, err := h.CompanyService.GetTradableCompanies(tickerFilter)
+	slog.Debug("loading tradable companies", "tickerFilter", tickerFilter)
+	data, err := h.TradableStore.Load()
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			slog.Warn("failed to read tradable companies cache", "error", err)
+		}
+
+		slog.Debug("fetching tradable companies from company service", "tickerFilter", tickerFilter)
+		data, err = h.CompanyService.FetchTradableCompaniesCSV()
+		if err != nil {
+			slog.Error("failed to fetch tradable companies", "tickerFilter", tickerFilter, "error", err)
+			http.Error(w, fmt.Sprintf("failed to get tradable companies: %v", err), http.StatusInternalServerError)
+			return
+		}
+		if err := h.TradableStore.Save(data); err != nil {
+			slog.Error("failed to save tradable companies cache", "error", err)
+			http.Error(w, fmt.Sprintf("failed to save tradable companies: %v", err), http.StatusInternalServerError)
+			return
+		}
+	}
+
+	companies, err := h.CompanyService.GetTradableCompaniesFromCSVWithLimit(data, tickerFilter, maxResults)
 	if err != nil {
 		slog.Error("failed to fetch tradable companies", "tickerFilter", tickerFilter, "error", err)
 		http.Error(w, fmt.Sprintf("failed to get tradable companies: %v", err), http.StatusInternalServerError)
 		return
 	}
 
-	slog.Debug("writing tradable companies response", "count", len(companies))
+	slog.Debug("writing tradable companies response", "count", len(companies), "companies", companies)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(companies)

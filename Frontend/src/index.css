@@ -11,6 +11,7 @@
   --color-muted: #e8f1f5;
   --color-muted-foreground: #536777;
   --color-border: #d5e3ea;
+  --color-destructive: #b42318;
   --color-ring: #1b98e0;
 
   --background: var(--color-background);
@@ -23,6 +24,7 @@
   --muted: var(--color-muted);
   --muted-foreground: var(--color-muted-foreground);
   --border: var(--color-border);
+  --destructive: var(--color-destructive);
   --input: var(--color-border);
   --ring: var(--color-ring);
   --radius: 0.5rem;
@@ -40,6 +42,7 @@
   --border: #2c444f;
   --input: #2c444f;
   --ring: #5db9ec;
+  --destructive: #f97066;
   color-scheme: dark;
 }
 
@@ -54,6 +57,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-destructive: var(--destructive);
   --color-input: var(--input);
   --color-ring: var(--ring);
 }

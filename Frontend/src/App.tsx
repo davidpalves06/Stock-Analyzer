@@ -4,6 +4,7 @@ import { Route, Routes } from "react-router-dom";
 import { Sidebar } from "@/components/features/Sidebar";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
+import { SearchPage } from "@/pages/SearchPage";
 
 export default function App() {
   const [logoutMessage, setLogoutMessage] = useState<string | null>(null);
@@ -16,11 +17,12 @@ export default function App() {
     <div className="flex min-h-svh flex-col bg-background md:flex-row">
       <Sidebar onLogout={handleLogout} />
 
-      <main className="flex min-w-0 flex-1 flex-col px-6 py-10 sm:px-10 md:px-12 md:py-14">
-        <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col">
+      <main className="flex min-w-0 flex-1 flex-col">
+        <div className="flex w-full flex-1 flex-col">
           <Routes>
             <Route element={<PlaceholderPage title="Home" />} path="/" />
-            <Route element={<PlaceholderPage title="Search" />} path="/search/*" />
+            <Route element={<SearchPage />} path="/search/:ticker" />
+            <Route element={<SearchPage />} path="/search/*" />
             <Route
               element={<PlaceholderPage title="Portfolio" />}
               path="/portfolio/*"

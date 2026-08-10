@@ -23,18 +23,18 @@ type DetailedCompany struct {
 }
 
 // GetEarnings fetches the income statement, balance sheet, and cash flow of a company.
-func (s *CompanyService) GetEarnings(ticker string) (model.CompanyEarnings, error) {
-	incomeStatement, err := s.GetIncomeStatement(ticker)
+func (service *CompanyService) GetEarnings(ticker string) (model.CompanyEarnings, error) {
+	incomeStatement, err := service.GetIncomeStatement(ticker)
 	if err != nil {
 		return model.CompanyEarnings{}, fmt.Errorf("failed to fetch income statement: %w", err)
 	}
 
-	balanceSheet, err := s.GetBalanceSheet(ticker)
+	balanceSheet, err := service.GetBalanceSheet(ticker)
 	if err != nil {
 		return model.CompanyEarnings{}, fmt.Errorf("failed to fetch balance sheet: %w", err)
 	}
 
-	cashFlow, err := s.GetCashFlow(ticker)
+	cashFlow, err := service.GetCashFlow(ticker)
 	if err != nil {
 		return model.CompanyEarnings{}, fmt.Errorf("failed to fetch cash flow: %w", err)
 	}
@@ -59,8 +59,8 @@ func NewCompanyService(avClient *client.AlphaVantageClient) *CompanyService {
 }
 
 // GetIncomeStatement fetches and parses the income statement of a company from AlphaVantage.
-func (s *CompanyService) GetIncomeStatement(ticker string) (model.IncomeStatement, error) {
-	data, err := s.avClient.Call("INCOME_STATEMENT", map[string]string{"symbol": ticker})
+func (service *CompanyService) GetIncomeStatement(ticker string) (model.IncomeStatement, error) {
+	data, err := service.avClient.Call("INCOME_STATEMENT", map[string]string{"symbol": ticker})
 	if err != nil {
 		return model.IncomeStatement{}, err
 	}
@@ -74,8 +74,8 @@ func (s *CompanyService) GetIncomeStatement(ticker string) (model.IncomeStatemen
 }
 
 // GetBalanceSheet fetches and parses the balance sheet of a company from AlphaVantage.
-func (s *CompanyService) GetBalanceSheet(ticker string) (model.BalanceSheet, error) {
-	data, err := s.avClient.Call("BALANCE_SHEET", map[string]string{"symbol": ticker})
+func (service *CompanyService) GetBalanceSheet(ticker string) (model.BalanceSheet, error) {
+	data, err := service.avClient.Call("BALANCE_SHEET", map[string]string{"symbol": ticker})
 	if err != nil {
 		return model.BalanceSheet{}, err
 	}
@@ -89,8 +89,8 @@ func (s *CompanyService) GetBalanceSheet(ticker string) (model.BalanceSheet, err
 }
 
 // GetCashFlow fetches and parses the cash flow of a company from AlphaVantage.
-func (s *CompanyService) GetCashFlow(ticker string) (model.CashFlow, error) {
-	data, err := s.avClient.Call("CASH_FLOW", map[string]string{"symbol": ticker})
+func (service *CompanyService) GetCashFlow(ticker string) (model.CashFlow, error) {
+	data, err := service.avClient.Call("CASH_FLOW", map[string]string{"symbol": ticker})
 	if err != nil {
 		return model.CashFlow{}, err
 	}
@@ -104,8 +104,8 @@ func (s *CompanyService) GetCashFlow(ticker string) (model.CashFlow, error) {
 }
 
 // GetCompanyOverview fetches and parses the overview of a company from AlphaVantage.
-func (s *CompanyService) GetCompanyOverview(ticker string) (model.CompanyOverview, error) {
-	data, err := s.avClient.Call("OVERVIEW", map[string]string{"symbol": ticker})
+func (service *CompanyService) GetCompanyOverview(ticker string) (model.CompanyOverview, error) {
+	data, err := service.avClient.Call("OVERVIEW", map[string]string{"symbol": ticker})
 	if err != nil {
 		return model.CompanyOverview{}, err
 	}
@@ -119,23 +119,23 @@ func (s *CompanyService) GetCompanyOverview(ticker string) (model.CompanyOvervie
 }
 
 // GetDetailedCompany fetches all available company datasets from AlphaVantage.
-func (s *CompanyService) GetDetailedCompany(ticker string) (DetailedCompany, error) {
-	overview, err := s.GetCompanyOverview(ticker)
+func (service *CompanyService) GetDetailedCompany(ticker string) (DetailedCompany, error) {
+	overview, err := service.GetCompanyOverview(ticker)
 	if err != nil {
 		return DetailedCompany{}, fmt.Errorf("failed to fetch company overview: %w", err)
 	}
 
-	incomeStatement, err := s.GetIncomeStatement(ticker)
+	incomeStatement, err := service.GetIncomeStatement(ticker)
 	if err != nil {
 		return DetailedCompany{}, fmt.Errorf("failed to fetch income statement: %w", err)
 	}
 
-	balanceSheet, err := s.GetBalanceSheet(ticker)
+	balanceSheet, err := service.GetBalanceSheet(ticker)
 	if err != nil {
 		return DetailedCompany{}, fmt.Errorf("failed to fetch balance sheet: %w", err)
 	}
 
-	cashFlow, err := s.GetCashFlow(ticker)
+	cashFlow, err := service.GetCashFlow(ticker)
 	if err != nil {
 		return DetailedCompany{}, fmt.Errorf("failed to fetch cash flow: %w", err)
 	}
@@ -149,33 +149,61 @@ func (s *CompanyService) GetDetailedCompany(ticker string) (DetailedCompany, err
 }
 
 // GetTradableCompanies fetches and parses the list of tradable companies, optionally filtering by ticker
-func (s *CompanyService) GetTradableCompanies(tickerFilter string) ([]model.Company, error) {
-	data, err := s.avClient.Call("LISTING_STATUS", nil)
+func (service *CompanyService) GetTradableCompanies(tickerFilter string) ([]model.Company, error) {
+	data, err := service.FetchTradableCompaniesCSV()
+	if err != nil {
+		return nil, err
+	}
+
+	return service.GetTradableCompaniesFromCSV(data, tickerFilter)
+}
+
+// FetchTradableCompaniesCSV fetches the complete tradable-company CSV from AlphaVantage.
+func (service *CompanyService) FetchTradableCompaniesCSV() ([]byte, error) {
+	data, err := service.avClient.Call("LISTING_STATUS", nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to call AlphaVantage: %w", err)
 	}
+	return data, nil
+}
 
-	companies, err := s.parseCompaniesCSV(data)
+// GetTradableCompaniesFromCSV parses and filters a cached tradable-company CSV.
+func (service *CompanyService) GetTradableCompaniesFromCSV(data []byte, tickerFilter string) ([]model.Company, error) {
+	return service.GetTradableCompaniesFromCSVWithLimit(data, tickerFilter, 0)
+}
+
+// GetTradableCompaniesFromCSVWithLimit parses, filters, and limits a cached
+// tradable-company CSV. A maxResults value of zero means no limit.
+func (service *CompanyService) GetTradableCompaniesFromCSVWithLimit(data []byte, tickerFilter string, maxResults int) ([]model.Company, error) {
+
+	companies, err := service.parseCompaniesCSV(data)
 	if err != nil {
 		return nil, err
 	}
 
 	if tickerFilter == "" {
-		return companies, nil
+		return limitCompanies(companies, maxResults), nil
 	}
 
 	tickerFilter = strings.ToUpper(tickerFilter)
-	var filtered []model.Company
+	var filtered []model.Company = make([]model.Company, 0, len(companies))
 	for _, c := range companies {
-		if strings.Contains(strings.ToUpper(c.Symbol), tickerFilter) {
+		if strings.HasPrefix(strings.ToUpper(c.Symbol), tickerFilter) {
 			filtered = append(filtered, c)
 		}
 	}
 
-	return filtered, nil
+	return limitCompanies(filtered, maxResults), nil
 }
 
-func (s *CompanyService) parseCompaniesCSV(data []byte) ([]model.Company, error) {
+func limitCompanies(companies []model.Company, maxResults int) []model.Company {
+	if maxResults <= 0 || len(companies) <= maxResults {
+		return companies
+	}
+	return companies[:maxResults]
+}
+
+func (service *CompanyService) parseCompaniesCSV(data []byte) ([]model.Company, error) {
 	reader := csv.NewReader(bytes.NewReader(data))
 
 	// Read header
