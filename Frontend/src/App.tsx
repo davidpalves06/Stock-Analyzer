@@ -5,6 +5,11 @@ import { Sidebar } from "@/components/features/Sidebar";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { SearchPage } from "@/pages/SearchPage";
+import { AnalystsPage } from "@/pages/company/AnalystsPage";
+import { DcfPage } from "@/pages/company/DcfPage";
+import { DividendsPage } from "@/pages/company/DividendsPage";
+import { FinancialsPage } from "@/pages/company/FinancialsPage";
+import { ValuationPage } from "@/pages/company/ValuationPage";
 
 export default function App() {
   const [logoutMessage, setLogoutMessage] = useState<string | null>(null);
@@ -21,7 +26,13 @@ export default function App() {
         <div className="flex w-full flex-1 flex-col">
           <Routes>
             <Route element={<PlaceholderPage title="Home" />} path="/" />
-            <Route element={<SearchPage />} path="/search/:ticker" />
+            <Route element={<SearchPage />} path="/search/:ticker/*">
+              <Route element={<FinancialsPage />} path="financials" />
+              <Route element={<ValuationPage />} path="valuation" />
+              <Route element={<DividendsPage />} path="dividends" />
+              <Route element={<AnalystsPage />} path="analysts" />
+              <Route element={<DcfPage />} path="dcf" />
+            </Route>
             <Route element={<SearchPage />} path="/search/*" />
             <Route
               element={<PlaceholderPage title="Portfolio" />}
