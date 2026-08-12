@@ -3,6 +3,7 @@ import { AlertCircle, Search as SearchIcon } from "lucide-react";
 import { Outlet, useNavigate, useParams } from "react-router-dom";
 
 import { CompanyDetailsPanel } from "@/components/features/CompanyDetailsPanel";
+import type { CompanyOverview } from "@/lib/company";
 type Company = {
   symbol: string;
   name: string;
@@ -12,6 +13,11 @@ type Company = {
 
 const TRADABLE_COMPANIES_ENDPOINT =
   "http://localhost:8080/tradable-companies";
+const COMPANY_DETAILS_ENDPOINT = "http://localhost:8080/company";
+
+type DetailedCompanyResponse = {
+  overview: CompanyOverview | null;
+};
 
 function isCompany(value: unknown): value is Company {
   if (!value || typeof value !== "object") {
@@ -36,6 +42,9 @@ export function SearchPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [overview, setOverview] = useState<CompanyOverview | null>(null);
+  const [isOverviewLoading, setIsOverviewLoading] = useState(false);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
   const inputId = "company-search";
   const listboxId = "company-search-results";
   const searchRequestId = useRef(0);
@@ -115,6 +124,55 @@ export function SearchPage() {
       controller.abort();
     };
   }, [query]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    setOverview(null);
+    setOverviewError(null);
+    setIsOverviewLoading(Boolean(ticker));
+
+    if (!ticker) {
+      return () => controller.abort();
+    }
+
+    fetch(
+      `${COMPANY_DETAILS_ENDPOINT}/${encodeURIComponent(ticker)}/detailed`,
+      { signal: controller.signal },
+    )
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error("Unable to load company information.");
+        }
+
+        return (await response.json()) as DetailedCompanyResponse;
+      })
+      .then((data) => {
+        if (!data.overview) {
+          throw new Error("Company information is not available.");
+        }
+
+        setOverview(data.overview);
+      })
+      .catch((requestError) => {
+        if (requestError instanceof DOMException && requestError.name === "AbortError") {
+          return;
+        }
+
+        setOverviewError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Unable to load company information.",
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsOverviewLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [ticker]);
 
   function handleSelect(company: Company) {
     navigate(`/search/${encodeURIComponent(company.symbol)}`);
@@ -224,9 +282,14 @@ export function SearchPage() {
 
       {ticker ? (
         <>
-          <CompanyDetailsPanel ticker={ticker} />
+          <CompanyDetailsPanel
+            error={overviewError}
+            isLoading={isOverviewLoading}
+            overview={overview}
+            ticker={ticker}
+          />
           <div className="px-5 pb-10 pt-10">
-            <Outlet />
+            <Outlet context={{ error: overviewError, isLoading: isOverviewLoading, overview }} />
           </div>
         </>
       ) : (

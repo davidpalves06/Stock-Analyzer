@@ -143,6 +143,10 @@ export function TaskList({ tasks }: { tasks: Task[] }) {
 }
 ```
 
+**Separate component code from Page code**
+
+- When creating a new component, always create it in a separate file. Do not create it on the parent component file
+
 ## State Management
 
 **Choose the simplest approach that works:**

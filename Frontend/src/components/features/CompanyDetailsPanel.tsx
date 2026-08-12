@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Building2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
 import { CompanyDescriptionDialog } from "@/components/features/CompanyDescriptionDialog";
+import type { CompanyOverview } from "@/lib/company";
 import {
   displayValue,
   formatCapitalizeText,
@@ -11,50 +12,11 @@ import {
   formatPercentage,
 } from "@/lib/formatters";
 
-type CompanyOverview = {
-  Symbol: string;
-  Name: string;
-  Description: string;
-  Exchange: string;
-  Currency: string;
-  Sector: string;
-  Industry: string;
-  MarketCapitalization: string;
-  BookValue: string;
-  PERatio: string;
-  ForwardPE: string;
-  PEGRatio: string;
-  PriceToSalesRatioTTM: string;
-  PriceToBookRatio: string;
-  DividendYield: string;
-  DividendPerShare: string;
-  DividendDate: string;
-  ProfitMargin: string;
-  OperatingMarginTTM: string;
-  ReturnOnAssetsTTM: string;
-  ReturnOnEquityTTM: string;
-  SharesOutstanding: string;
-  PercentInsiders: string;
-  PercentInstitutions: string;
-  Beta: string;
-  "52WeekHigh": string;
-  "52WeekLow": string;
-  "200DayMovingAverage": string;
-  AnalystRatingStrongBuy: string;
-  AnalystRatingBuy: string;
-  AnalystRatingHold: string;
-  AnalystRatingSell: string;
-  AnalystRatingStrongSell: string;
-};
-
-type DetailedCompanyResponse = {
-  overview: CompanyOverview | null;
-};
-
-const COMPANY_DETAILS_ENDPOINT = "http://localhost:8080/company";
-
 type CompanyDetailsPanelProps = {
   ticker: string;
+  overview: CompanyOverview | null;
+  isLoading: boolean;
+  error: string | null;
 };
 
 type DetailItem = readonly [label: string, value: string];
@@ -67,10 +29,10 @@ function DetailGrid({ items }: { items: readonly DetailItem[] }) {
           className="flex flex-row justify-between items-center flex-nowrap gap-x-2 w-full"
           key={label}
         >
-          <dt className="text-nowrap text-xs font-mono font-medium  text-muted-foreground">
+          <dt className="text-nowrap text-xs font-medium  text-muted-foreground">
             {label}:
           </dt>
-          <dd className="text-end text-xs font-mono md:text-base font-semibold text-foreground ">
+          <dd className="text-end text-xs md:text-base font-semibold text-foreground ">
             {displayValue(value)}
           </dd>
         </div>
@@ -86,72 +48,43 @@ function DetailSection({
   children: ReactNode;
   title: string;
 }) {
+  const [isExpanded, setIsExpanded] = useState(false);
   const titleId = `${title.toLowerCase().replaceAll(" ", "-")}-title`;
+  const contentId = `${title.toLowerCase().replaceAll(" ", "-")}-content`;
 
   return (
     <section
       aria-labelledby={titleId}
-      className="w-58"
+      className="w-full max-w-58"
     >
-      <h3 className="mb-5 text-lg font-semibold text-foreground" id={titleId}>
-        {title}
-      </h3>
-      {children}
+      <div className="flex items-center justify-between gap-3 lg:block">
+        <h3 className="text-lg font-semibold text-foreground lg:mb-5" id={titleId}>
+          {title}
+        </h3>
+        <button
+          aria-controls={contentId}
+          aria-expanded={isExpanded}
+          aria-label={`${isExpanded ? "Hide" : "Show"} ${title} details`}
+          className="flex size-11 shrink-0 items-center justify-center rounded-lg text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:hidden"
+          onClick={() => setIsExpanded((expanded) => !expanded)}
+          type="button"
+        >
+          {isExpanded ? (
+            <ChevronUp aria-hidden="true" className="size-5" />
+          ) : (
+            <ChevronDown aria-hidden="true" className="size-5" />
+          )}
+        </button>
+      </div>
+      <div className={isExpanded ? "block" : "hidden lg:block"} id={contentId}>
+        {children}
+      </div>
     </section>
   );
 }
 
-export function CompanyDetailsPanel({ ticker }: CompanyDetailsPanelProps) {
-  const [overview, setOverview] = useState<CompanyOverview | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export function CompanyDetailsPanel({ ticker, overview, isLoading, error }: CompanyDetailsPanelProps) {
   const [isDescriptionOpen, setIsDescriptionOpen] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    setOverview(null);
-    setIsLoading(true);
-    setError(null);
-    setIsDescriptionOpen(false);
-
-    fetch(
-      `${COMPANY_DETAILS_ENDPOINT}/${encodeURIComponent(ticker)}/detailed`,
-      { signal: controller.signal },
-    )
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error("Unable to load company information.");
-        }
-
-        return (await response.json()) as DetailedCompanyResponse;
-      })
-      .then((data) => {
-        if (!data.overview) {
-          throw new Error("Company information is not available.");
-        }
-
-        setOverview(data.overview);
-      })
-      .catch((requestError) => {
-        if (requestError instanceof DOMException && requestError.name === "AbortError") {
-          return;
-        }
-
-        setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Unable to load company information.",
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [ticker]);
 
   if (isLoading) {
     return (
@@ -275,22 +208,11 @@ export function CompanyDetailsPanel({ ticker }: CompanyDetailsPanelProps) {
           />
         </DetailSection>
 
-        <DetailSection title="Analyst Ratings">
-          <DetailGrid
-            items={[
-              ["Strong Buy", overview.AnalystRatingStrongBuy],
-              ["Buy", overview.AnalystRatingBuy],
-              ["Hold", overview.AnalystRatingHold],
-              ["Sell", overview.AnalystRatingSell],
-              ["Strong Sell", overview.AnalystRatingStrongSell],
-            ]}
-          />
-        </DetailSection>
       </div>
 
       <nav
         aria-label="Company analysis sections"
-        className="mt-2 w-full flex flex-row justify-center flex-wrap"
+        className="mt-2 w-full flex flex-row justify-center gap-x-4 flex-wrap"
       >
         {[
           ["Financials", "financials"],
@@ -301,9 +223,9 @@ export function CompanyDetailsPanel({ ticker }: CompanyDetailsPanelProps) {
         ].map(([label, path]) => (
           <NavLink
             className={({ isActive }) =>
-              `min-h-11 shrink-0 border-b-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isActive
-                ? "border-b-red-100 text-primary"
-                : "border-b-red-100 text-muted-foreground hover:border-b-red-600 hover:text-foreground"
+              `border-b-2 px-4 py-2 text-sm lg:text-base font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isActive
+                ? "text-primary border-b-4 border-b-primary!"
+                : "text-muted-foreground hover:text-foreground hover:border-b-4 hover:border-b-foreground/25!"
               }`
             }
             key={path}
