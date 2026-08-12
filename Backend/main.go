@@ -30,16 +30,15 @@ func main() {
 	cfg := config.Load()
 
 	// Initialize AlphaVantage client with config
-	avClient := client.NewAlphaVantageClient(cfg.AlphaVantage.APIKey)
-	avClient.BaseURL = cfg.AlphaVantage.Host
+	avClient := client.NewAlphaVantageClient(cfg.AlphaVantage.Host, cfg.AlphaVantage.APIKey)
+	fmpClient := client.NewFMPClient(cfg.FMP.Host, cfg.FMP.APIKey)
 
 	// Initialize service with dependencies
-	companyService := service.NewCompanyService(avClient)
+	companyService := service.NewCompanyService(avClient, fmpClient)
 
 	// Initialize handlers with dependencies
 	companyStore := storage.NewCompanyFileStore("companies")
-	tradableStore := storage.NewTradableCompaniesFileStore("companies")
-	h, err := handler.New(companyService, companyStore, tradableStore)
+	h, err := handler.New(companyService, companyStore)
 	if err != nil {
 		log.Fatalf("Failed to initialize handlers: %v", err)
 	}

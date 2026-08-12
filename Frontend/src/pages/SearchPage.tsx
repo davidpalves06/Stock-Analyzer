@@ -8,7 +8,7 @@ type Company = {
   symbol: string;
   name: string;
   exchange: string;
-  assetType: string;
+  currency: string;
 };
 
 const TRADABLE_COMPANIES_ENDPOINT =
@@ -30,7 +30,7 @@ function isCompany(value: unknown): value is Company {
     typeof company.symbol === "string" &&
     typeof company.name === "string" &&
     typeof company.exchange === "string" &&
-    typeof company.assetType === "string"
+    typeof company.currency === "string"
   );
 }
 
@@ -263,7 +263,7 @@ export function SearchPage() {
                             {company.name}
                           </span>
                           <span className="block text-xs text-muted-foreground">
-                            {company.exchange} · {company.assetType}
+                            {company.exchange} · {company.currency}
                           </span>
                         </span>
                       </button>
