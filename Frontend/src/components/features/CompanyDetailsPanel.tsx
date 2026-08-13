@@ -1,15 +1,14 @@
-import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
 
 import { CompanyDescriptionDialog } from "@/components/features/CompanyDescriptionDialog";
+import { CompanyLogo } from "@/components/features/CompanyLogo";
 import type { DetailedCompanyResponse } from "@/lib/company";
 import {
   displayValue,
-  formatCapitalizeText,
-  formatDollars,
-  formatLargeNumbers,
-  formatPercentage,
+  formatCurrency,
+  formatSignedCurrency,
+  formatSignedPercentage,
 } from "@/lib/formatters";
 
 type CompanyDetailsPanelProps = {
@@ -19,68 +18,10 @@ type CompanyDetailsPanelProps = {
   error: string | null;
 };
 
-type DetailItem = readonly [label: string, value: string];
-
-function DetailGrid({ items }: { items: readonly DetailItem[] }) {
-  return (
-    <dl className="flex flex-col gap-2 w-full">
-      {items.map(([label, value]) => (
-        <div
-          className="flex flex-row justify-between items-center flex-nowrap gap-x-2 w-full"
-          key={label}
-        >
-          <dt className="text-nowrap text-xs font-medium  text-muted-foreground">
-            {label}:
-          </dt>
-          <dd className="text-end text-xs md:text-base font-semibold text-foreground ">
-            {displayValue(value)}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function DetailSection({
-  children,
-  title,
-}: {
-  children: ReactNode;
-  title: string;
-}) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const titleId = `${title.toLowerCase().replaceAll(" ", "-")}-title`;
-  const contentId = `${title.toLowerCase().replaceAll(" ", "-")}-content`;
-
-  return (
-    <section
-      aria-labelledby={titleId}
-      className="w-full max-w-58"
-    >
-      <div className="flex items-center justify-between gap-3 lg:block">
-        <h3 className="text-lg font-semibold text-foreground lg:mb-5" id={titleId}>
-          {title}
-        </h3>
-        <button
-          aria-controls={contentId}
-          aria-expanded={isExpanded}
-          aria-label={`${isExpanded ? "Hide" : "Show"} ${title} details`}
-          className="flex size-11 shrink-0 items-center justify-center rounded-lg text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:hidden"
-          onClick={() => setIsExpanded((expanded) => !expanded)}
-          type="button"
-        >
-          {isExpanded ? (
-            <ChevronUp aria-hidden="true" className="size-5" />
-          ) : (
-            <ChevronDown aria-hidden="true" className="size-5" />
-          )}
-        </button>
-      </div>
-      <div className={isExpanded ? "block" : "hidden lg:block"} id={contentId}>
-        {children}
-      </div>
-    </section>
-  );
+function getChangeTone(value: number) {
+  if (value > 0) return "text-emerald-700 dark:text-emerald-400";
+  if (value < 0) return "text-red-700 dark:text-red-400";
+  return "text-muted-foreground";
 }
 
 export function CompanyDetailsPanel({ ticker, companyData: companyDataResponse, isLoading, error }: CompanyDetailsPanelProps) {
@@ -104,111 +45,59 @@ export function CompanyDetailsPanel({ ticker, companyData: companyDataResponse, 
     );
   }
 
-  const companyData = companyDataResponse.financials;
   const profile = companyDataResponse.profile;
 
   return (
     <section aria-labelledby="company-details-title" className="flex flex-col items-center mt-10 px-5">
-      <header className="pb-8">
+      <header className="">
         <div className="flex gap-5">
-          <div
-            aria-hidden="true"
-            className="flex rounded-2xl shrink-0 self-start bg-primary/10 text-primary ring-1 ring-primary/20"
-          >
-            <svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" width="80" height="80" preserveAspectRatio="xMidYMid">
-              <path fill="#F1511B" d="M121.666 121.666H0V0h121.666z" />
-              <path fill="#80CC28" d="M256 121.666H134.335V0H256z" />
-              <path fill="#00ADEF" d="M121.663 256.002H0V134.336h121.663z" />
-              <path fill="#FBBC09" d="M256 256.002H134.335V134.336H256z" />
-            </svg>
-          </div>
+          <CompanyLogo
+            companyName={profile.companyName}
+            image={profile.image}
+            symbol={profile.symbol}
+          />
           <div className="min-w-0">
             <h2
-              className="text-nowrap text-3xl font-semibold tracking-tight text-foreground sm:text-4xl"
+              className="text-nowrap text-xl sm:text-3xl font-semibold tracking-tight text-foreground md:text-4xl lg:text-5xl"
               id="company-details-title"
             >
               {displayValue(profile.companyName)}
             </h2>
-            <p className="mt-2 text-base font-medium text-muted-foreground">
-              {displayValue(profile.symbol)}
+            <p className="text-sm font-light text-muted-foreground">
+              {displayValue(profile.exchange)} : {displayValue(profile.symbol)}
             </p>
-            <button
-              className="mt-5 min-h-11 cursor-pointer rounded-lg border border-primary/30 px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              onClick={() => setIsDescriptionOpen(true)}
-              type="button"
-            >
-              View company description
-            </button>
+            <p className="text-sm font-light text-muted-foreground">
+              {displayValue(profile.currency)}
+            </p>
           </div>
         </div>
       </header>
 
-      <div className="w-full flex flex-row flex-wrap gap-y-10 gap-x-2 items-baseline justify-around border-b border-b-border pb-10">
-        <DetailSection title="General Information">
-          <DetailGrid
-            items={[
-              ["Sector", formatCapitalizeText(profile.sector)],
-              ["Industry", formatCapitalizeText(profile.industry)],
-              ["Exchange", profile.exchange],
-              ["Currency", profile.currency],
-            ]}
-          />
-        </DetailSection>
+      <div className="mb-4 flex w-full flex-wrap items-end justify-center gap-x-2 ">
+        <div>
+          <p className="mt-1 text-xl md:text-2xl xl:text-3xl font-semibold tracking-tight text-foreground">
+            {formatCurrency(String(profile.price), profile.currency)}
+          </p>
+        </div>
 
-        <DetailSection title="Valuation">
-          <DetailGrid
-            items={[
-              ["Market Cap", formatLargeNumbers(String(profile.marketCap))],
-              ["Book Value", formatDollars(companyData.BookValue)],
-              ["P/E", companyData.PERatio],
-              ["P/E (Forward)", companyData.ForwardPE],
-              ["P/EG", companyData.PEGRatio],
-              ["P/S", companyData.PriceToSalesRatioTTM],
-              ["P/Book", companyData.PriceToBookRatio],
-            ]}
-          />
-        </DetailSection>
+        <div>
+          <p className={`mt-1 text-lg font-medium ${getChangeTone(profile.change)}`}>
+            {formatSignedCurrency(profile.change, profile.currency)}
+          </p>
+        </div>
 
-        <DetailSection title="Dividends">
-          <DetailGrid
-            items={[
-              ["Dividend Per Share", formatDollars(companyData.DividendPerShare)],
-              ["Dividend Yield", formatPercentage(companyData.DividendYield)],
-              ["Dividend Date", companyData.DividendDate],
-            ]}
-          />
-        </DetailSection>
-
-        <DetailSection title="Profitability">
-          <DetailGrid
-            items={[
-              ["Profit Margin", formatPercentage(companyData.ProfitMargin)],
-              ["Operating Margin", formatPercentage(companyData.OperatingMarginTTM)],
-              ["Return on Assets", formatPercentage(companyData.ReturnOnAssetsTTM)],
-              ["Return on Equity", formatPercentage(companyData.ReturnOnEquityTTM)],
-            ]}
-          />
-        </DetailSection>
-
-        <DetailSection title="Price Performance">
-          <DetailGrid
-            items={[
-              ["Beta", String(profile.beta)],
-              ["Range", profile.range],
-              ["52 Week High", formatDollars(companyData.Week52High)],
-              ["52 Week Low", formatDollars(companyData.Week52Low)],
-              ["200 DMA", formatDollars(companyData.MovingAverage200Day)],
-            ]}
-          />
-        </DetailSection>
-
+        <div>
+          <p className={`mt-1 text-lg font-medium ${getChangeTone(profile.changePercentage)}`}>
+            ({formatSignedPercentage(profile.changePercentage)})
+          </p>
+        </div>
       </div>
-
       <nav
         aria-label="Company analysis sections"
         className="mt-2 w-full flex flex-row justify-center gap-x-4 flex-wrap"
       >
         {[
+          ["Overview", "overview"],
           ["Financials", "financials"],
           ["Valuation", "valuation"],
           ["Dividends", "dividends"],

@@ -47,7 +47,7 @@ export function formatCapitalizeText(value: string | undefined) {
   );
 }
 
-export function formatDollars(value: string | undefined) {
+export function formatCurrency(value: string | undefined, currency: string) {
   const rawValue = value?.trim();
   const numericValue = rawValue
     ? Number(rawValue.replaceAll(",", ""))
@@ -58,7 +58,7 @@ export function formatDollars(value: string | undefined) {
 
   return numericValue.toLocaleString("en-US", {
     style: "currency",
-    currency: "USD",
+    currency: currency,
   });
 }
 
@@ -77,4 +77,21 @@ export function formatPercentage(
     return numericValue.toFixed(2).concat(" %");
   }
   return (numericValue * 100).toFixed(2).concat(" %");
+}
+
+export function formatSignedCurrency(value: number, currency: string) {
+  if (!Number.isFinite(value)) return "N/A";
+
+  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+  return `${sign}${Math.abs(value).toLocaleString("en-US", {
+    style: "currency",
+    currency: currency,
+  })}`;
+}
+
+export function formatSignedPercentage(value: number) {
+  if (!Number.isFinite(value)) return "N/A";
+
+  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+  return `${sign}${Math.abs(value).toFixed(2)}%`;
 }

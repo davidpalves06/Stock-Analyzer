@@ -9,6 +9,7 @@ import { AnalystsPage } from "@/pages/company/AnalystsPage";
 import { DcfPage } from "@/pages/company/DcfPage";
 import { DividendsPage } from "@/pages/company/DividendsPage";
 import { FinancialsPage } from "@/pages/company/FinancialsPage";
+import { OverviewPage } from "@/pages/company/OverviewPage";
 import { ValuationPage } from "@/pages/company/ValuationPage";
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
           <Routes>
             <Route element={<PlaceholderPage title="Home" />} path="/" />
             <Route element={<SearchPage />} path="/search/:ticker/*">
+              <Route element={<OverviewPage />} path="overview" />
               <Route element={<FinancialsPage />} path="financials" />
               <Route element={<ValuationPage />} path="valuation" />
               <Route element={<DividendsPage />} path="dividends" />
