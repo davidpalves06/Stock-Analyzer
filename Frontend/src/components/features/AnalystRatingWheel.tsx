@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from "react";
-import type { CompanyOverview } from "@/lib/company";
+import type { CompanyFinancials, DetailedCompanyResponse } from "@/lib/company";
 
 const ratingLabels = [
   ["Strong Buy", "AnalystRatingStrongBuy", "var(--color-rating-strong-buy)", 5],
@@ -58,11 +58,12 @@ function getHoveredRating(
   return null;
 }
 
-export function AnalystRatingWheel({ overview }: { overview: CompanyOverview }) {
+export function AnalystRatingWheel({ companyData }: { companyData: DetailedCompanyResponse }) {
+  let financials = companyData.financials;
   const [activeRating, setActiveRating] = useState<string | null>(null);
   const ratings = ratingLabels.map(([label, key, color, weight]) => ({
     label,
-    count: getRatingCount(overview[key]),
+    count: getRatingCount(financials[key]),
     color,
     weight,
   }));

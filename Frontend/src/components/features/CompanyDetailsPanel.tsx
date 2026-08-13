@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
 import { CompanyDescriptionDialog } from "@/components/features/CompanyDescriptionDialog";
-import type { CompanyOverview } from "@/lib/company";
+import type { DetailedCompanyResponse } from "@/lib/company";
 import {
   displayValue,
   formatCapitalizeText,
@@ -14,7 +14,7 @@ import {
 
 type CompanyDetailsPanelProps = {
   ticker: string;
-  overview: CompanyOverview | null;
+  companyData: DetailedCompanyResponse | null;
   isLoading: boolean;
   error: string | null;
 };
@@ -83,7 +83,7 @@ function DetailSection({
   );
 }
 
-export function CompanyDetailsPanel({ ticker, overview, isLoading, error }: CompanyDetailsPanelProps) {
+export function CompanyDetailsPanel({ ticker, companyData: companyDataResponse, isLoading, error }: CompanyDetailsPanelProps) {
   const [isDescriptionOpen, setIsDescriptionOpen] = useState(false);
 
   if (isLoading) {
@@ -94,7 +94,7 @@ export function CompanyDetailsPanel({ ticker, overview, isLoading, error }: Comp
     );
   }
 
-  if (error || !overview) {
+  if (error || !companyDataResponse?.financials || !companyDataResponse.profile) {
     return (
       <section aria-live="polite" className="mt-10 px-5 pt-10" role="alert">
         <p className="text-sm text-destructive">
@@ -103,6 +103,9 @@ export function CompanyDetailsPanel({ ticker, overview, isLoading, error }: Comp
       </section>
     );
   }
+
+  const companyData = companyDataResponse.financials;
+  const profile = companyDataResponse.profile;
 
   return (
     <section aria-labelledby="company-details-title" className="flex flex-col items-center mt-10 px-5">
@@ -124,10 +127,10 @@ export function CompanyDetailsPanel({ ticker, overview, isLoading, error }: Comp
               className="text-nowrap text-3xl font-semibold tracking-tight text-foreground sm:text-4xl"
               id="company-details-title"
             >
-              {displayValue(overview.Name)}
+              {displayValue(profile.companyName)}
             </h2>
             <p className="mt-2 text-base font-medium text-muted-foreground">
-              {displayValue(overview.Symbol)}
+              {displayValue(profile.symbol)}
             </p>
             <button
               className="mt-5 min-h-11 cursor-pointer rounded-lg border border-primary/30 px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -144,10 +147,10 @@ export function CompanyDetailsPanel({ ticker, overview, isLoading, error }: Comp
         <DetailSection title="General Information">
           <DetailGrid
             items={[
-              ["Sector", formatCapitalizeText(overview.Sector)],
-              ["Industry", formatCapitalizeText(overview.Industry)],
-              ["Exchange", overview.Exchange],
-              ["Currency", overview.Currency],
+              ["Sector", formatCapitalizeText(profile.sector)],
+              ["Industry", formatCapitalizeText(profile.industry)],
+              ["Exchange", profile.exchange],
+              ["Currency", profile.currency],
             ]}
           />
         </DetailSection>
@@ -155,13 +158,13 @@ export function CompanyDetailsPanel({ ticker, overview, isLoading, error }: Comp
         <DetailSection title="Valuation">
           <DetailGrid
             items={[
-              ["Market Cap", formatLargeNumbers(overview.MarketCapitalization)],
-              ["Book Value", formatDollars(overview.BookValue)],
-              ["P/E", overview.PERatio],
-              ["P/E (Forward)", overview.ForwardPE],
-              ["P/EG", overview.PEGRatio],
-              ["P/S", overview.PriceToSalesRatioTTM],
-              ["P/Book", overview.PriceToBookRatio],
+              ["Market Cap", formatLargeNumbers(String(profile.marketCap))],
+              ["Book Value", formatDollars(companyData.BookValue)],
+              ["P/E", companyData.PERatio],
+              ["P/E (Forward)", companyData.ForwardPE],
+              ["P/EG", companyData.PEGRatio],
+              ["P/S", companyData.PriceToSalesRatioTTM],
+              ["P/Book", companyData.PriceToBookRatio],
             ]}
           />
         </DetailSection>
@@ -169,9 +172,9 @@ export function CompanyDetailsPanel({ ticker, overview, isLoading, error }: Comp
         <DetailSection title="Dividends">
           <DetailGrid
             items={[
-              ["Dividend Per Share", formatDollars(overview.DividendPerShare)],
-              ["Dividend Yield", formatPercentage(overview.DividendYield)],
-              ["Dividend Date", overview.DividendDate],
+              ["Dividend Per Share", formatDollars(companyData.DividendPerShare)],
+              ["Dividend Yield", formatPercentage(companyData.DividendYield)],
+              ["Dividend Date", companyData.DividendDate],
             ]}
           />
         </DetailSection>
@@ -179,20 +182,10 @@ export function CompanyDetailsPanel({ ticker, overview, isLoading, error }: Comp
         <DetailSection title="Profitability">
           <DetailGrid
             items={[
-              ["Profit Margin", formatPercentage(overview.ProfitMargin)],
-              ["Operating Margin", formatPercentage(overview.OperatingMarginTTM)],
-              ["Return on Assets", formatPercentage(overview.ReturnOnAssetsTTM)],
-              ["Return on Equity", formatPercentage(overview.ReturnOnEquityTTM)],
-            ]}
-          />
-        </DetailSection>
-
-        <DetailSection title="Share Ownership">
-          <DetailGrid
-            items={[
-              ["Shares Outstanding", formatLargeNumbers(overview.SharesOutstanding)],
-              ["Percent Insiders", formatPercentage(overview.PercentInsiders, true)],
-              ["Percent Institutions", formatPercentage(overview.PercentInstitutions, true)],
+              ["Profit Margin", formatPercentage(companyData.ProfitMargin)],
+              ["Operating Margin", formatPercentage(companyData.OperatingMarginTTM)],
+              ["Return on Assets", formatPercentage(companyData.ReturnOnAssetsTTM)],
+              ["Return on Equity", formatPercentage(companyData.ReturnOnEquityTTM)],
             ]}
           />
         </DetailSection>
@@ -200,10 +193,11 @@ export function CompanyDetailsPanel({ ticker, overview, isLoading, error }: Comp
         <DetailSection title="Price Performance">
           <DetailGrid
             items={[
-              ["Beta", overview.Beta],
-              ["52 Week High", formatDollars(overview["52WeekHigh"])],
-              ["52 Week Low", formatDollars(overview["52WeekLow"])],
-              ["200 DMA", formatDollars(overview["200DayMovingAverage"])],
+              ["Beta", String(profile.beta)],
+              ["Range", profile.range],
+              ["52 Week High", formatDollars(companyData.Week52High)],
+              ["52 Week Low", formatDollars(companyData.Week52Low)],
+              ["200 DMA", formatDollars(companyData.MovingAverage200Day)],
             ]}
           />
         </DetailSection>
@@ -238,7 +232,7 @@ export function CompanyDetailsPanel({ ticker, overview, isLoading, error }: Comp
 
       {isDescriptionOpen ? (
         <CompanyDescriptionDialog
-          description={displayValue(overview.Description)}
+          description={displayValue(profile.description)}
           onClose={() => setIsDescriptionOpen(false)}
         />
       ) : null}

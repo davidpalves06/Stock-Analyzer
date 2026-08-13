@@ -70,3 +70,39 @@ func (c *FMPClient) SearchSymbols(query string, limit int) ([]byte, error) {
 
 	return body, nil
 }
+
+// GetProfile fetches the FMP company profile for symbol.
+func (c *FMPClient) GetProfile(symbol string) ([]byte, error) {
+	u, err := url.Parse(fmt.Sprintf("%s/profile", c.BaseURL))
+	if err != nil {
+		return nil, fmt.Errorf("parse FMP profile URL: %w", err)
+	}
+	params := u.Query()
+	params.Set("symbol", symbol)
+	u.RawQuery = params.Encode()
+
+	req, err := http.NewRequest(http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, fmt.Errorf("create FMP profile request: %w", err)
+	}
+	req.Header.Set("apikey", c.APIKey)
+
+	slog.Info("Making request to FMP client",
+		slog.String("url", u.String()))
+
+	resp, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("make FMP profile request: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected FMP profile status code: %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read FMP profile response body: %w", err)
+	}
+	slog.Info("Request was successful",
+		slog.String("status", resp.Status))
+	return body, nil
+}

@@ -1,36 +1,53 @@
-export type CompanyOverview = {
-  Symbol: string;
-  Name: string;
-  Description: string;
-  Exchange: string;
-  Currency: string;
-  Sector: string;
-  Industry: string;
-  MarketCapitalization: string;
-  BookValue: string;
+export type DetailedCompanyResponse = {
+  financials: CompanyFinancials;
+  profile: CompanyProfile;
+};
+
+export type CompanyFinancials = {
+  AssetType: string;
   PERatio: string;
-  ForwardPE: string;
   PEGRatio: string;
-  PriceToSalesRatioTTM: string;
-  PriceToBookRatio: string;
-  DividendYield: string;
+  BookValue: string;
   DividendPerShare: string;
-  DividendDate: string;
+  DividendYield: string;
+  EPS: string;
   ProfitMargin: string;
   OperatingMarginTTM: string;
   ReturnOnAssetsTTM: string;
   ReturnOnEquityTTM: string;
-  SharesOutstanding: string;
-  PercentInsiders: string;
-  PercentInstitutions: string;
-  Beta: string;
-  "52WeekHigh": string;
-  "52WeekLow": string;
-  "200DayMovingAverage": string;
   AnalystTargetPrice: string;
   AnalystRatingStrongBuy: string;
   AnalystRatingBuy: string;
   AnalystRatingHold: string;
   AnalystRatingSell: string;
   AnalystRatingStrongSell: string;
+  ForwardPE: string;
+  PriceToSalesRatioTTM: string;
+  PriceToBookRatio: string;
+  Week52High: string;
+  Week52Low: string;
+  MovingAverage50Day: string;
+  MovingAverage200Day: string;
+  SharesOutstanding: string;
+  DividendDate: string;
+  ExDividendDate: string;
+};
+
+export type CompanyProfile = {
+  symbol: string;
+  price: number;
+  marketCap: number;
+  beta: number;
+  range: string;
+  change: number;
+  changePercentage: number;
+  companyName: string;
+  currency: string;
+  exchange: string;
+  industry: string;
+  sector: string;
+  description: string;
+  country: string;
+  fullTimeEmployees: string;
+  image: string;
 };

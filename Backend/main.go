@@ -32,13 +32,16 @@ func main() {
 	// Initialize AlphaVantage client with config
 	avClient := client.NewAlphaVantageClient(cfg.AlphaVantage.Host, cfg.AlphaVantage.APIKey)
 	fmpClient := client.NewFMPClient(cfg.FMP.Host, cfg.FMP.APIKey)
+	companyStore := storage.NewCompanyFileStore("companies")
 
 	// Initialize service with dependencies
-	companyService := service.NewCompanyService(avClient, fmpClient)
+	companyService, err := service.NewCompanyService(avClient, fmpClient, companyStore)
+	if err != nil {
+		log.Fatalf("Failed to initialize company service: %v", err)
+	}
 
 	// Initialize handlers with dependencies
-	companyStore := storage.NewCompanyFileStore("companies")
-	h, err := handler.New(companyService, companyStore)
+	h, err := handler.New(companyService)
 	if err != nil {
 		log.Fatalf("Failed to initialize handlers: %v", err)
 	}
@@ -47,7 +50,6 @@ func main() {
 
 	// Register routes
 	mux.HandleFunc("POST /company/{ticker}/earnings", h.EarningsHandler)
-	mux.HandleFunc("POST /company/{ticker}/overview", h.OverviewHandler)
 	mux.HandleFunc("GET /company/{ticker}/detailed", h.DetailedCompanyHandler)
 	mux.HandleFunc("GET /tradable-companies", h.TradableCompaniesHandler)
 
