@@ -39,9 +39,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to initialize company service: %v", err)
 	}
+	valuationService := service.NewValuationService()
 
 	// Initialize handlers with dependencies
-	h, err := handler.New(companyService)
+	h, err := handler.New(companyService, valuationService)
 	if err != nil {
 		log.Fatalf("Failed to initialize handlers: %v", err)
 	}
@@ -52,6 +53,7 @@ func main() {
 	mux.HandleFunc("POST /company/{ticker}/earnings", h.EarningsHandler)
 	mux.HandleFunc("GET /company/{ticker}/detailed", h.DetailedCompanyHandler)
 	mux.HandleFunc("GET /tradable-companies", h.TradableCompaniesHandler)
+	mux.HandleFunc("POST /valuation-models/dcf", h.DCFHandler)
 
 	handler := logger.LoggingMiddleware(middleware.CORSMiddleware(mux))
 

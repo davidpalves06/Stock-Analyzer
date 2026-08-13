@@ -98,11 +98,8 @@ export function CompanyDetailsPanel({ ticker, companyData: companyDataResponse, 
       >
         {[
           ["Overview", "overview"],
-          ["Financials", "financials"],
-          ["Valuation", "valuation"],
-          ["Dividends", "dividends"],
           ["Analysts", "analysts"],
-          ["DCF", "dcf"],
+          ["Valuation", "valuation"],
         ].map(([label, path]) => (
           <NavLink
             className={({ isActive }) =>

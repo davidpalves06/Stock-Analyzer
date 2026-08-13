@@ -6,11 +6,8 @@ import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { SearchPage } from "@/pages/SearchPage";
 import { AnalystsPage } from "@/pages/company/AnalystsPage";
-import { DcfPage } from "@/pages/company/DcfPage";
-import { DividendsPage } from "@/pages/company/DividendsPage";
-import { FinancialsPage } from "@/pages/company/FinancialsPage";
-import { OverviewPage } from "@/pages/company/OverviewPage";
 import { ValuationPage } from "@/pages/company/ValuationPage";
+import { OverviewPage } from "@/pages/company/OverviewPage";
 
 export default function App() {
   const [logoutMessage, setLogoutMessage] = useState<string | null>(null);
@@ -29,11 +26,8 @@ export default function App() {
             <Route element={<PlaceholderPage title="Home" />} path="/" />
             <Route element={<SearchPage />} path="/search/:ticker/*">
               <Route element={<OverviewPage />} path="overview" />
-              <Route element={<FinancialsPage />} path="financials" />
-              <Route element={<ValuationPage />} path="valuation" />
-              <Route element={<DividendsPage />} path="dividends" />
               <Route element={<AnalystsPage />} path="analysts" />
-              <Route element={<DcfPage />} path="dcf" />
+              <Route element={<ValuationPage />} path="valuation" />
             </Route>
             <Route element={<SearchPage />} path="/search/*" />
             <Route

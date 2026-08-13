@@ -20,17 +20,17 @@ export function formatLargeNumbers(value: string | undefined) {
     return displayValue(value);
   }
 
-  if (numericValue >= 1_000_000_000_000) {
+  if (Math.abs(numericValue) >= 1_000_000_000_000) {
     const trillions = numericValue / 1_000_000_000_000;
     return `${trillions.toFixed(trillions >= 100 ? 0 : trillions >= 10 ? 1 : 2).replace(/\.0+$|(?<=\.\d)0+$/, "")}T`;
   }
 
-  if (numericValue >= 1_000_000_000) {
+  if (Math.abs(numericValue) >= 1_000_000_000) {
     const billions = numericValue / 1_000_000_000;
     return `${billions.toFixed(billions >= 100 ? 0 : billions >= 10 ? 1 : 2).replace(/\.0+$|(?<=\.\d)0+$/, "")}B`;
   }
 
-  if (numericValue >= 1_000_000) {
+  if (Math.abs(numericValue) >= 1_000_000) {
     const millions = numericValue / 1_000_000;
     return `${millions.toFixed(millions >= 100 ? 0 : millions >= 10 ? 1 : 2).replace(/\.0+$|(?<=\.\d)0+$/, "")}M`;
   }
@@ -89,8 +89,8 @@ export function formatSignedCurrency(value: number, currency: string) {
   })}`;
 }
 
-export function formatSignedPercentage(value: number) {
-  if (!Number.isFinite(value)) return "N/A";
+export function formatSignedPercentage(value: number | null) {
+  if (!Number.isFinite(value) || value === null) return "N/A";
 
   const sign = value > 0 ? "+" : value < 0 ? "−" : "";
   return `${sign}${Math.abs(value).toFixed(2)}%`;

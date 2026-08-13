@@ -11,17 +11,39 @@ import (
 
 // Handler holds dependencies for HTTP handlers
 type Handler struct {
-	CompanyService *service.CompanyService
+	CompanyService   *service.CompanyService
+	ValuationService *service.ValuationService
 }
 
 // New creates a new Handler with the given dependencies.
-func New(companyService *service.CompanyService) (*Handler, error) {
+func New(companyService *service.CompanyService, valuationService *service.ValuationService) (*Handler, error) {
 	if companyService == nil {
 		return nil, fmt.Errorf("company service is required")
 	}
+	if valuationService == nil {
+		return nil, fmt.Errorf("valuation service is required")
+	}
 	return &Handler{
-		CompanyService: companyService,
+		CompanyService:   companyService,
+		ValuationService: valuationService,
 	}, nil
+}
+
+// DCFHandler calculates a projected DCF share price.
+func (h *Handler) DCFHandler(w http.ResponseWriter, r *http.Request) {
+	var request service.DCFRequest
+	decoder := json.NewDecoder(r.Body)
+	if err := decoder.Decode(&request); err != nil {
+		http.Error(w, "invalid DCF request payload", http.StatusBadRequest)
+		return
+	}
+
+	response, err := h.ValuationService.CalculateDCF(request)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, response)
 }
 
 // EarningsHandler returns the income statement, balance sheet, and cash flow

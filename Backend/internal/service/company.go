@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"sort"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -192,7 +195,12 @@ func (service *CompanyService) GetDetailedCompany(ticker string) (DetailedCompan
 				return DetailedCompanyResponse{}, err
 			}
 		}
-		return service.addProfile(ticker, company)
+		response, err := service.addProfile(ticker, company)
+		if err != nil {
+			return DetailedCompanyResponse{}, fmt.Errorf("failed to fetch company profile: %w", err)
+		}
+
+		return service.addCalculatedFinancials(response)
 	}
 	if !errors.Is(loadErr, os.ErrNotExist) {
 		slog.Warn("failed to read cached detailed company document", "ticker", ticker, "error", loadErr)
@@ -214,7 +222,123 @@ func (service *CompanyService) GetDetailedCompany(ticker string) (DetailedCompan
 	if err := service.saveCompanyDocument(ticker, company); err != nil {
 		return DetailedCompanyResponse{}, err
 	}
-	return service.addProfile(ticker, company)
+	response, err := service.addProfile(ticker, company)
+	if err != nil {
+		return DetailedCompanyResponse{}, fmt.Errorf("failed to fetch company profile: %w", err)
+	}
+	return service.addCalculatedFinancials(response)
+}
+
+func (service *CompanyService) addCalculatedFinancials(company DetailedCompanyResponse) (DetailedCompanyResponse, error) {
+	if company.Financials == nil {
+		return DetailedCompanyResponse{}, fmt.Errorf("financials are required to calculate financials")
+	}
+	if company.IncomeStatement == nil || len(company.IncomeStatement.AnnualReports) == 0 {
+		return DetailedCompanyResponse{}, fmt.Errorf("annual income statement is required to calculate financials")
+	}
+	annualReports := latestAnnualIncomeReports(company.IncomeStatement.AnnualReports)
+	reportsForGrowth := annualReports
+	if len(reportsForGrowth) > 5 {
+		reportsForGrowth = reportsForGrowth[:5]
+	}
+	if company.BalanceSheet == nil || len(company.BalanceSheet.AnnualReports) == 0 {
+		return DetailedCompanyResponse{}, fmt.Errorf("annual balance sheet is required to calculate financials")
+	}
+	if company.CashFlow == nil || len(company.CashFlow.AnnualReports) == 0 {
+		return DetailedCompanyResponse{}, fmt.Errorf("annual cash flow is required to calculate financials")
+	}
+
+	incomeReport := annualReports[0]
+	balanceReport := company.BalanceSheet.AnnualReports[0]
+	cashFlowReport := company.CashFlow.AnnualReports[0]
+
+	revenue, err := parseFinancialValue("revenue", incomeReport.TotalRevenue)
+	if err != nil {
+		return DetailedCompanyResponse{}, err
+	}
+	averageRevenueGrowth, err := calculateAverageRevenueGrowth(reportsForGrowth)
+	if err != nil {
+		return DetailedCompanyResponse{}, err
+	}
+	cash, err := parseFinancialValue("cash and cash equivalents", balanceReport.CashAndCashEquivalentsAtCarryingValue)
+	if err != nil {
+		return DetailedCompanyResponse{}, err
+	}
+	shortTermInvestments, err := parseFinancialValue("short-term investments", balanceReport.ShortTermInvestments)
+	if err != nil {
+		return DetailedCompanyResponse{}, err
+	}
+	shortTermDebt, err := parseFinancialValue("short-term debt", balanceReport.ShortTermDebt)
+	if err != nil {
+		return DetailedCompanyResponse{}, err
+	}
+	longTermDebt, err := parseFinancialValue("long-term debt", balanceReport.LongTermDebt)
+	if err != nil {
+		return DetailedCompanyResponse{}, err
+	}
+	operatingCashFlow, err := parseFinancialValue("operating cash flow", cashFlowReport.OperatingCashflow)
+	if err != nil {
+		return DetailedCompanyResponse{}, err
+	}
+	capitalExpenditures, err := parseFinancialValue("capital expenditures", cashFlowReport.CapitalExpenditures)
+	if err != nil {
+		return DetailedCompanyResponse{}, err
+	}
+
+	freeCashFlow := operatingCashFlow - capitalExpenditures
+	company.Financials.Revenue = revenue
+	company.Financials.AverageRevenueGrowthYoY = averageRevenueGrowth
+	company.Financials.NetDebt = cash + shortTermInvestments - shortTermDebt - longTermDebt
+	company.Financials.FCF = freeCashFlow
+	if revenue != 0 {
+		company.Financials.FCFMargin = freeCashFlow / revenue * 100
+	}
+
+	return company, nil
+}
+
+func latestAnnualIncomeReports(reports []model.IncomeStatementReport) []model.IncomeStatementReport {
+	ordered := append([]model.IncomeStatementReport(nil), reports...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		return ordered[i].FiscalDateEnding > ordered[j].FiscalDateEnding
+	})
+	return ordered
+}
+
+func calculateAverageRevenueGrowth(reports []model.IncomeStatementReport) (float64, error) {
+	if len(reports) < 2 {
+		return 0, nil
+	}
+
+	var totalGrowth float64
+	for i := 0; i < len(reports)-1; i++ {
+		currentRevenue, err := parseFinancialValue("revenue", reports[i].TotalRevenue)
+		if err != nil {
+			return 0, err
+		}
+		previousRevenue, err := parseFinancialValue("revenue", reports[i+1].TotalRevenue)
+		if err != nil {
+			return 0, err
+		}
+		if previousRevenue == 0 {
+			return 0, fmt.Errorf("previous revenue is zero and cannot be used to calculate revenue growth")
+		}
+		totalGrowth += (currentRevenue/previousRevenue - 1) * 100
+	}
+
+	return totalGrowth / float64(len(reports)-1), nil
+}
+
+func parseFinancialValue(field, value string) (float64, error) {
+	value = strings.TrimSpace(value)
+	if value == "" || strings.EqualFold(value, "none") {
+		return 0, fmt.Errorf("%s is missing from the latest annual report", field)
+	}
+	parsed, err := strconv.ParseFloat(value, 64)
+	if err != nil {
+		return 0, fmt.Errorf("parse %s %q: %w", field, value, err)
+	}
+	return parsed, nil
 }
 
 func (service *CompanyService) addProfile(ticker string, company DetailedCompany) (DetailedCompanyResponse, error) {

@@ -109,10 +109,9 @@ export function CompanyOverviewDetails({ companyData }: { companyData: DetailedC
         <DetailGrid items={[
           ["Beta", String(profile.beta)],
           ["Range", profile.range],
-          ["52 Week High", formatCurrency(financials.Week52High, profile.currency)],
-          ["52 Week Low", formatCurrency(financials.Week52Low, profile.currency)],
-          ["50 DMA", formatCurrency(financials.MovingAverage50Day, profile.currency)],
-          ["200 DMA", formatCurrency(financials.MovingAverage200Day, profile.currency)],
+          ["52 Week High", formatCurrency(financials["52WeekHigh"], profile.currency)],
+          ["52 Week Low", formatCurrency(financials["52WeekLow"], profile.currency)],
+          ["200 DMA", formatCurrency(financials["200DayMovingAverage"], profile.currency)],
         ]} />
       </DetailSection>
     </div>

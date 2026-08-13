@@ -5,6 +5,11 @@ export type DetailedCompanyResponse = {
 
 export type CompanyFinancials = {
   AssetType: string;
+  AverageRevenueGrowthYoY: number;
+  Revenue: number;
+  NetDebt: number;
+  FCF: number;
+  FCFMargin: number;
   PERatio: string;
   PEGRatio: string;
   BookValue: string;
@@ -24,10 +29,10 @@ export type CompanyFinancials = {
   ForwardPE: string;
   PriceToSalesRatioTTM: string;
   PriceToBookRatio: string;
-  Week52High: string;
-  Week52Low: string;
+  "52WeekHigh": string;
+  "52WeekLow": string;
   MovingAverage50Day: string;
-  MovingAverage200Day: string;
+  "200DayMovingAverage": string;
   SharesOutstanding: string;
   DividendDate: string;
   ExDividendDate: string;
