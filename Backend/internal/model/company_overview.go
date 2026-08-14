@@ -6,7 +6,7 @@ package model
 type CompanyFinancials struct {
 	Revenue                 float64 `json:"Revenue"`
 	AverageRevenueGrowthYoY float64 `json:"AverageRevenueGrowthYoY"`
-	NetDebt                 float64 `json:"NetDebt"`
+	NetCash                 float64 `json:"NetCash"`
 	FCF                     float64 `json:"FCF"`
 	FCFMargin               float64 `json:"FCFMargin"`
 	AssetType               string  `json:"AssetType"`

@@ -3,11 +3,33 @@ export type DetailedCompanyResponse = {
   profile: CompanyProfile;
 };
 
+export type DCFProjection = {
+  year: number;
+  revenue: number;
+  freeCashFlow: number;
+  sharesOutstanding: number;
+  presentValueOfCashFlow: number;
+};
+
+export type DCFResponse = {
+  currentPrice: number;
+  projectedRevenue: number;
+  projectedFCF: number;
+  projectedSharesOutstanding: number;
+  projectedEquityValue: number;
+  projectedSharePrice: number;
+  upsideDownsidePercentage: number;
+  presentValueOfForecast: number;
+  terminalValue: number;
+  presentValueOfTerminal: number;
+  projections: DCFProjection[];
+};
+
 export type CompanyFinancials = {
   AssetType: string;
   AverageRevenueGrowthYoY: number;
   Revenue: number;
-  NetDebt: number;
+  NetCash: number;
   FCF: number;
   FCFMargin: number;
   PERatio: string;

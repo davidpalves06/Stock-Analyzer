@@ -11,13 +11,13 @@ export function ValuationPage() {
   }>();
 
   return (
-    <section aria-labelledby=" valuation-title" className="w-full flex flex-row flex-nowrap">
+    <section aria-labelledby=" valuation-title">
       <div>
         <h1 className="text-2xl font-semibold text-foreground" id="valuation-title">DCF valuation</h1>
         <p className="mt-1 text-sm text-muted-foreground">Adjust the assumptions to prepare a discounted cash flow model.</p>
         {isLoading ? <p aria-live="polite" className="mt-6 text-sm text-muted-foreground">Loading valuation inputs…</p> : null}
         {error ? <p aria-live="polite" className="mt-6 text-sm text-destructive" role="alert">{error}</p> : null}
-        {!isLoading && !error && companyData ? <div className="mt-8 lg:max-w-1/2"><DcfForm companyData={companyData} /></div> : null}
+        {!isLoading && !error && companyData ? <div className="mt-8"><DcfForm companyData={companyData} /></div> : null}
       </div>
     </section>
   );

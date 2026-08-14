@@ -233,26 +233,23 @@ func (service *CompanyService) addCalculatedFinancials(company DetailedCompanyRe
 	if company.Financials == nil {
 		return DetailedCompanyResponse{}, fmt.Errorf("financials are required to calculate financials")
 	}
-	if company.IncomeStatement == nil || len(company.IncomeStatement.AnnualReports) == 0 {
-		return DetailedCompanyResponse{}, fmt.Errorf("annual income statement is required to calculate financials")
+	if company.IncomeStatement == nil || (len(company.IncomeStatement.QuarterlyReports) == 0 && len(company.IncomeStatement.AnnualReports) == 0) {
+		return DetailedCompanyResponse{}, fmt.Errorf("income statement reports are required to calculate financials")
 	}
 	annualReports := latestAnnualIncomeReports(company.IncomeStatement.AnnualReports)
 	reportsForGrowth := annualReports
 	if len(reportsForGrowth) > 5 {
 		reportsForGrowth = reportsForGrowth[:5]
 	}
-	if company.BalanceSheet == nil || len(company.BalanceSheet.AnnualReports) == 0 {
-		return DetailedCompanyResponse{}, fmt.Errorf("annual balance sheet is required to calculate financials")
+	if company.BalanceSheet == nil || (len(company.BalanceSheet.QuarterlyReports) == 0 && len(company.BalanceSheet.AnnualReports) == 0) {
+		return DetailedCompanyResponse{}, fmt.Errorf("balance sheet reports are required to calculate financials")
 	}
-	if company.CashFlow == nil || len(company.CashFlow.AnnualReports) == 0 {
-		return DetailedCompanyResponse{}, fmt.Errorf("annual cash flow is required to calculate financials")
+	if company.CashFlow == nil || (len(company.CashFlow.QuarterlyReports) == 0 && len(company.CashFlow.AnnualReports) == 0) {
+		return DetailedCompanyResponse{}, fmt.Errorf("cash flow reports are required to calculate financials")
 	}
 
-	incomeReport := annualReports[0]
-	balanceReport := company.BalanceSheet.AnnualReports[0]
-	cashFlowReport := company.CashFlow.AnnualReports[0]
-
-	revenue, err := parseFinancialValue("revenue", incomeReport.TotalRevenue)
+	revenueReports := latestIncomeReports(company.IncomeStatement)
+	revenue, err := sumIncomeRevenue(revenueReports)
 	if err != nil {
 		return DetailedCompanyResponse{}, err
 	}
@@ -260,6 +257,7 @@ func (service *CompanyService) addCalculatedFinancials(company DetailedCompanyRe
 	if err != nil {
 		return DetailedCompanyResponse{}, err
 	}
+	balanceReport := latestBalanceSheetReport(company.BalanceSheet)
 	cash, err := parseFinancialValue("cash and cash equivalents", balanceReport.CashAndCashEquivalentsAtCarryingValue)
 	if err != nil {
 		return DetailedCompanyResponse{}, err
@@ -276,11 +274,8 @@ func (service *CompanyService) addCalculatedFinancials(company DetailedCompanyRe
 	if err != nil {
 		return DetailedCompanyResponse{}, err
 	}
-	operatingCashFlow, err := parseFinancialValue("operating cash flow", cashFlowReport.OperatingCashflow)
-	if err != nil {
-		return DetailedCompanyResponse{}, err
-	}
-	capitalExpenditures, err := parseFinancialValue("capital expenditures", cashFlowReport.CapitalExpenditures)
+	cashFlowReports := latestCashFlowReports(company.CashFlow)
+	operatingCashFlow, capitalExpenditures, err := sumCashFlow(cashFlowReports)
 	if err != nil {
 		return DetailedCompanyResponse{}, err
 	}
@@ -288,7 +283,7 @@ func (service *CompanyService) addCalculatedFinancials(company DetailedCompanyRe
 	freeCashFlow := operatingCashFlow - capitalExpenditures
 	company.Financials.Revenue = revenue
 	company.Financials.AverageRevenueGrowthYoY = averageRevenueGrowth
-	company.Financials.NetDebt = cash + shortTermInvestments - shortTermDebt - longTermDebt
+	company.Financials.NetCash = cash + shortTermInvestments - shortTermDebt - longTermDebt
 	company.Financials.FCF = freeCashFlow
 	if revenue != 0 {
 		company.Financials.FCFMargin = freeCashFlow / revenue * 100
@@ -303,6 +298,79 @@ func latestAnnualIncomeReports(reports []model.IncomeStatementReport) []model.In
 		return ordered[i].FiscalDateEnding > ordered[j].FiscalDateEnding
 	})
 	return ordered
+}
+
+func latestIncomeReports(statement *model.IncomeStatement) []model.IncomeStatementReport {
+	if len(statement.QuarterlyReports) > 0 {
+		reports := append([]model.IncomeStatementReport(nil), statement.QuarterlyReports...)
+		sort.SliceStable(reports, func(i, j int) bool { return reports[i].FiscalDateEnding > reports[j].FiscalDateEnding })
+		if len(reports) > 4 {
+			reports = reports[:4]
+		}
+		return reports
+	}
+	reports := latestAnnualIncomeReports(statement.AnnualReports)
+	if len(reports) > 1 {
+		reports = reports[:1]
+	}
+	return reports
+}
+
+func latestBalanceSheetReport(sheet *model.BalanceSheet) model.BalanceSheetReport {
+	if len(sheet.QuarterlyReports) > 0 {
+		reports := append([]model.BalanceSheetReport(nil), sheet.QuarterlyReports...)
+		sort.SliceStable(reports, func(i, j int) bool { return reports[i].FiscalDateEnding > reports[j].FiscalDateEnding })
+		return reports[0]
+	}
+	reports := append([]model.BalanceSheetReport(nil), sheet.AnnualReports...)
+	sort.SliceStable(reports, func(i, j int) bool { return reports[i].FiscalDateEnding > reports[j].FiscalDateEnding })
+	return reports[0]
+}
+
+func latestCashFlowReports(cashFlow *model.CashFlow) []model.CashFlowReport {
+	if len(cashFlow.QuarterlyReports) > 0 {
+		reports := append([]model.CashFlowReport(nil), cashFlow.QuarterlyReports...)
+		sort.SliceStable(reports, func(i, j int) bool { return reports[i].FiscalDateEnding > reports[j].FiscalDateEnding })
+		if len(reports) > 4 {
+			reports = reports[:4]
+		}
+		return reports
+	}
+	reports := append([]model.CashFlowReport(nil), cashFlow.AnnualReports...)
+	sort.SliceStable(reports, func(i, j int) bool { return reports[i].FiscalDateEnding > reports[j].FiscalDateEnding })
+	if len(reports) > 1 {
+		reports = reports[:1]
+	}
+	return reports
+}
+
+func sumIncomeRevenue(reports []model.IncomeStatementReport) (float64, error) {
+	var total float64
+	for _, report := range reports {
+		value, err := parseFinancialValue("revenue", report.TotalRevenue)
+		if err != nil {
+			return 0, err
+		}
+		total += value
+	}
+	return total, nil
+}
+
+func sumCashFlow(reports []model.CashFlowReport) (float64, float64, error) {
+	var operatingCashFlow, capitalExpenditures float64
+	for _, report := range reports {
+		operating, err := parseFinancialValue("operating cash flow", report.OperatingCashflow)
+		if err != nil {
+			return 0, 0, err
+		}
+		capex, err := parseFinancialValue("capital expenditures", report.CapitalExpenditures)
+		if err != nil {
+			return 0, 0, err
+		}
+		operatingCashFlow += operating
+		capitalExpenditures += capex
+	}
+	return operatingCashFlow, capitalExpenditures, nil
 }
 
 func calculateAverageRevenueGrowth(reports []model.IncomeStatementReport) (float64, error) {
