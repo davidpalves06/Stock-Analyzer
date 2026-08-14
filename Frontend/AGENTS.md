@@ -143,6 +143,10 @@ export function TaskList({ tasks }: { tasks: Task[] }) {
 }
 ```
 
+**Separate component code from Page code**
+
+- When creating a new component, always create it in a separate file. Do not create it on the parent component file
+
 ## State Management
 
 **Choose the simplest approach that works:**
@@ -360,7 +364,7 @@ function useToggleTask() {
 
 Before implementing or reviewing frontend UI, read the project accessibility reference:
 
-- `../references/stock-analyzer-guidelines.md`
+- `references/stock-analyzer-guidelines.md`
 
 This path is relative to this `SKILL.md` file. Apply its WCAG 2.1 AA checklist alongside the guidance in this skill. If the reference is unavailable, continue with the accessibility requirements in this document and report that the project reference could not be loaded.
 

@@ -22,9 +22,9 @@ type AlphaVantageClient struct {
 }
 
 // NewAlphaVantageClient creates a new AlphaVantageClient
-func NewAlphaVantageClient(apiKey string) *AlphaVantageClient {
+func NewAlphaVantageClient(host string, apiKey string) *AlphaVantageClient {
 	return &AlphaVantageClient{
-		BaseURL:    "https://www.alphavantage.co/query",
+		BaseURL:    host,
 		APIKey:     apiKey,
 		HTTPClient: &http.Client{},
 	}

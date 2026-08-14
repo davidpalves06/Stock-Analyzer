@@ -1,0 +1,80 @@
+export type DetailedCompanyResponse = {
+  financials: CompanyFinancials;
+  profile: CompanyProfile;
+};
+
+export type DCFProjection = {
+  year: number;
+  revenue: number;
+  freeCashFlow: number;
+  sharesOutstanding: number;
+  presentValueOfCashFlow: number;
+};
+
+export type DCFResponse = {
+  currentPrice: number;
+  projectedRevenue: number;
+  projectedFCF: number;
+  projectedSharesOutstanding: number;
+  projectedEquityValue: number;
+  projectedSharePrice: number;
+  upsideDownsidePercentage: number;
+  presentValueOfForecast: number;
+  terminalValue: number;
+  presentValueOfTerminal: number;
+  projections: DCFProjection[];
+};
+
+export type CompanyFinancials = {
+  AssetType: string;
+  AverageRevenueGrowthYoY: number;
+  Revenue: number;
+  NetCash: number;
+  FCF: number;
+  FCFMargin: number;
+  PERatio: string;
+  PEGRatio: string;
+  BookValue: string;
+  DividendPerShare: string;
+  DividendYield: string;
+  EPS: string;
+  ProfitMargin: string;
+  OperatingMarginTTM: string;
+  ReturnOnAssetsTTM: string;
+  ReturnOnEquityTTM: string;
+  AnalystTargetPrice: string;
+  AnalystRatingStrongBuy: string;
+  AnalystRatingBuy: string;
+  AnalystRatingHold: string;
+  AnalystRatingSell: string;
+  AnalystRatingStrongSell: string;
+  ForwardPE: string;
+  PriceToSalesRatioTTM: string;
+  PriceToBookRatio: string;
+  "52WeekHigh": string;
+  "52WeekLow": string;
+  MovingAverage50Day: string;
+  "200DayMovingAverage": string;
+  SharesOutstanding: string;
+  DividendDate: string;
+  ExDividendDate: string;
+};
+
+export type CompanyProfile = {
+  symbol: string;
+  price: number;
+  marketCap: number;
+  beta: number;
+  range: string;
+  change: number;
+  changePercentage: number;
+  companyName: string;
+  currency: string;
+  exchange: string;
+  industry: string;
+  sector: string;
+  description: string;
+  country: string;
+  fullTimeEmployees: string;
+  image: string;
+};

@@ -12,6 +12,7 @@ import (
 	"StockAnalyzer/internal/config"
 	"StockAnalyzer/internal/handler"
 	"StockAnalyzer/internal/logger"
+	"StockAnalyzer/internal/middleware"
 	"StockAnalyzer/internal/service"
 	"StockAnalyzer/internal/storage"
 )
@@ -29,15 +30,19 @@ func main() {
 	cfg := config.Load()
 
 	// Initialize AlphaVantage client with config
-	avClient := client.NewAlphaVantageClient(cfg.AlphaVantage.APIKey)
-	avClient.BaseURL = cfg.AlphaVantage.Host
+	avClient := client.NewAlphaVantageClient(cfg.AlphaVantage.Host, cfg.AlphaVantage.APIKey)
+	fmpClient := client.NewFMPClient(cfg.FMP.Host, cfg.FMP.APIKey)
+	companyStore := storage.NewCompanyFileStore("companies")
 
 	// Initialize service with dependencies
-	companyService := service.NewCompanyService(avClient)
+	companyService, err := service.NewCompanyService(avClient, fmpClient, companyStore)
+	if err != nil {
+		log.Fatalf("Failed to initialize company service: %v", err)
+	}
+	valuationService := service.NewValuationService()
 
 	// Initialize handlers with dependencies
-	companyStore := storage.NewCompanyFileStore("companies")
-	h, err := handler.New(companyService, companyStore)
+	h, err := handler.New(companyService, valuationService)
 	if err != nil {
 		log.Fatalf("Failed to initialize handlers: %v", err)
 	}
@@ -46,11 +51,11 @@ func main() {
 
 	// Register routes
 	mux.HandleFunc("POST /company/{ticker}/earnings", h.EarningsHandler)
-	mux.HandleFunc("POST /company/{ticker}/overview", h.OverviewHandler)
 	mux.HandleFunc("GET /company/{ticker}/detailed", h.DetailedCompanyHandler)
 	mux.HandleFunc("GET /tradable-companies", h.TradableCompaniesHandler)
+	mux.HandleFunc("POST /valuation-models/dcf", h.DCFHandler)
 
-	handler := logger.LoggingMiddleware(mux)
+	handler := logger.LoggingMiddleware(middleware.CORSMiddleware(mux))
 
 	slog.Info("Starting server on :8080",
 		"address", ":8080",

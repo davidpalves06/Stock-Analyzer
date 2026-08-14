@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --color-primary: #1b98e0;
+  --color-secondary: #f7fff7;
+  --color-background: #f7fff7;
+  --color-card: #ffffff;
+  --color-foreground: #14213d;
+  --color-muted: #e8f1f5;
+  --color-muted-foreground: #536777;
+  --color-border: #d5e3ea;
+  --color-destructive: #b42318;
+  --color-ring: #1b98e0;
+  --color-rating-strong-buy: #16803c;
+  --color-rating-buy: #54a832;
+  --color-rating-hold: #c58a00;
+  --color-rating-sell: #d96b27;
+  --color-rating-strong-sell: #c73737;
+
+  --background: var(--color-background);
+  --card: var(--color-card);
+  --foreground: var(--color-foreground);
+  --primary: var(--color-primary);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-secondary);
+  --secondary-foreground: var(--color-foreground);
+  --muted: var(--color-muted);
+  --muted-foreground: var(--color-muted-foreground);
+  --border: var(--color-border);
+  --destructive: var(--color-destructive);
+  --input: var(--color-border);
+  --ring: var(--color-ring);
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: #101a22;
+  --card: #172630;
+  --foreground: #edf6f8;
+  --primary-foreground: #ffffff;
+  --secondary: #243944;
+  --secondary-foreground: #edf6f8;
+  --muted: #20333e;
+  --muted-foreground: #a8bcc5;
+  --border: #2c444f;
+  --input: #2c444f;
+  --ring: #5db9ec;
+  --destructive: #f97066;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+* {
+  border-color: var(--border);
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+html {
+  background: var(--background);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
