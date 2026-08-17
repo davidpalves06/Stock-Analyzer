@@ -30,10 +30,14 @@ type DCFResponse struct {
 	ProjectedSharesOutstanding float64         `json:"projectedSharesOutstanding"`
 	ProjectedEquityValue       float64         `json:"projectedEquityValue"`
 	ProjectedSharePrice        float64         `json:"projectedSharePrice"`
+	FinalFuturePriceTarget     float64         `json:"finalFuturePriceTarget"`
+	PriceTargetCAGR            float64         `json:"priceTargetCAGR"`
 	UpsideDownsidePercentage   float64         `json:"upsideDownsidePercentage"`
 	PresentValueOfForecast     float64         `json:"presentValueOfForecast"`
 	TerminalValue              float64         `json:"terminalValue"`
 	PresentValueOfTerminal     float64         `json:"presentValueOfTerminal"`
+	FutureValueOfForecast      float64         `json:"futureValueOfForecast"`
+	FutureEquityValue          float64         `json:"futureEquityValue"`
 	Projections                []DCFProjection `json:"projections"`
 }
 
@@ -44,6 +48,7 @@ type DCFProjection struct {
 	FreeCashFlow           float64 `json:"freeCashFlow"`
 	SharesOutstanding      float64 `json:"sharesOutstanding"`
 	PresentValueOfCashFlow float64 `json:"presentValueOfCashFlow"`
+	FutureValueOfCashFlow  float64 `json:"futureValueOfCashFlow"`
 }
 
 // ValuationService calculates valuation models.
@@ -93,6 +98,7 @@ func (service *ValuationService) CalculateDCF(request DCFRequest) (DCFResponse, 
 	revenue := request.Revenue
 	shares := request.SharesOutstanding
 	presentValueOfForecast := 0.0
+	futureValueOfForecast := 0.0
 	projectedFCF := 0.0
 	projections := make([]DCFProjection, 0, request.YearsToProject)
 	for year, growth := range request.ExpectedRevenueGrowthPerYear {
@@ -103,20 +109,25 @@ func (service *ValuationService) CalculateDCF(request DCFRequest) (DCFResponse, 
 		projectedFCF = revenue * request.FCFMarginPrediction / 100
 		shares *= 1 + request.ExpectedShareDilution/100
 		presentValueOfCashFlow := projectedFCF / math.Pow(1+discountRate, float64(year+1))
+		futureValueOfCashFlow := projectedFCF * math.Pow(1+discountRate, float64(request.YearsToProject-year-1))
 		presentValueOfForecast += presentValueOfCashFlow
+		futureValueOfForecast += futureValueOfCashFlow
 		projections = append(projections, DCFProjection{
 			Year:                   year + 1,
 			Revenue:                revenue,
 			FreeCashFlow:           projectedFCF,
 			SharesOutstanding:      shares,
 			PresentValueOfCashFlow: presentValueOfCashFlow,
+			FutureValueOfCashFlow:  futureValueOfCashFlow,
 		})
 	}
 
 	terminalValue := projectedFCF * (1 + terminalGrowthRate) / (discountRate - terminalGrowthRate)
 	presentValueOfTerminal := terminalValue / math.Pow(1+discountRate, float64(request.YearsToProject))
 	projectedEquityValue := presentValueOfForecast + presentValueOfTerminal + request.NetCash
-	projectedSharePrice := projectedEquityValue / shares
+	projectedSharePrice := projectedEquityValue / request.SharesOutstanding
+	futureEquityValue := terminalValue + request.NetCash + futureValueOfForecast
+	finalFuturePriceTarget := futureEquityValue / shares
 
 	response := DCFResponse{
 		CurrentPrice:               request.Price,
@@ -125,13 +136,19 @@ func (service *ValuationService) CalculateDCF(request DCFRequest) (DCFResponse, 
 		ProjectedSharesOutstanding: shares,
 		ProjectedEquityValue:       projectedEquityValue,
 		ProjectedSharePrice:        projectedSharePrice,
+		FinalFuturePriceTarget:     finalFuturePriceTarget,
 		PresentValueOfForecast:     presentValueOfForecast,
 		TerminalValue:              terminalValue,
 		PresentValueOfTerminal:     presentValueOfTerminal,
+		FutureValueOfForecast:      futureValueOfForecast,
+		FutureEquityValue:          futureEquityValue,
 		Projections:                projections,
 	}
 	if request.Price > 0 {
 		response.UpsideDownsidePercentage = (projectedSharePrice/request.Price - 1) * 100
+		if finalFuturePriceTarget > 0 {
+			response.PriceTargetCAGR = (math.Pow(finalFuturePriceTarget/request.Price, 1/float64(request.YearsToProject)) - 1) * 100
+		}
 	}
 	return response, nil
 }

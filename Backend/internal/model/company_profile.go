@@ -5,7 +5,7 @@ package model
 type CompanyProfile struct {
 	Symbol            string  `json:"symbol"`
 	Price             float64 `json:"price"`
-	MarketCap         int64   `json:"marketCap"`
+	MarketCap         float64 `json:"marketCap"`
 	Beta              float64 `json:"beta"`
 	Range             string  `json:"range"`
 	Change            float64 `json:"change"`

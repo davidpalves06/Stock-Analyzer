@@ -155,6 +155,7 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 items-end">
             <EditableField editable={isEditingCurrentValues} label="Price" onChange={setPriceInput} value={lockedFields[0][1]} />
             <EditableField editable={isEditingCurrentValues} label="Revenue" onChange={setRevenueInput} value={lockedFields[1][1]} />
+            <EditableField editable={false} label="Revenue Growth (5 Year CAGR)" onChange={setRevenueInput} value={lockedFields[2][1]} />
             <EditableField editable={isEditingCurrentValues} label="Shares outstanding" onChange={setSharesOutstandingInput} value={lockedFields[3][1]} />
             <EditableField editable={isEditingCurrentValues} label="Net cash" onChange={setNetCashInput} value={lockedFields[4][1]} />
             <EditableField editable={isEditingCurrentValues} label="Free cash flow" onChange={setFreeCashFlowInput} value={lockedFields[5][1]} />
@@ -190,7 +191,7 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
 
             <div>
               <label className="text-sm font-medium text-foreground" htmlFor="fcf-margin">FCF margin prediction (%)</label>
-            <input className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="fcf-margin" min="-100" onChange={(event) => setFcfMarginPrediction(event.target.value)} step="0.1" type="number" value={fcfMarginPrediction} />
+              <input className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="fcf-margin" min="-100" onChange={(event) => setFcfMarginPrediction(event.target.value)} step="0.1" type="number" value={fcfMarginPrediction} />
             </div>
 
             <div className="flex items-end">

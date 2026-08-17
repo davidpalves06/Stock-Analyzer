@@ -3,11 +3,14 @@ package config
 import (
 	"log/slog"
 	"os"
+	"strconv"
 )
 
 type Config struct {
 	AlphaVantage AlphaVantageConfig
 	FMP          FMPConfig
+	Database     DatabaseConfig
+	Server       ServerConfig
 }
 
 type AlphaVantageConfig struct {
@@ -18,6 +21,19 @@ type AlphaVantageConfig struct {
 type FMPConfig struct {
 	Host   string
 	APIKey string
+}
+
+type DatabaseConfig struct {
+	Host     string
+	Port     int
+	User     string
+	Password string
+	Name     string
+	SSLMode  string
+}
+
+type ServerConfig struct {
+	Address string
 }
 
 func Load() *Config {
@@ -54,5 +70,36 @@ func Load() *Config {
 			Host:   fmpHost,
 			APIKey: fmpAPIKey,
 		},
+		Database: DatabaseConfig{
+			Host:     envOrDefault("POSTGRES_HOST", "localhost"),
+			Port:     envIntOrDefault("POSTGRES_PORT", 5432),
+			User:     envOrDefault("POSTGRES_USER", "stockanalyzer"),
+			Password: envOrDefault("POSTGRES_PASSWORD", "stockanalyzer"),
+			Name:     envOrDefault("POSTGRES_DB", "stockanalyzer"),
+			SSLMode:  envOrDefault("POSTGRES_SSLMODE", "disable"),
+		},
+		Server: ServerConfig{
+			Address: envOrDefault("SERVER_ADDRESS", ":8080"),
+		},
 	}
+}
+
+func envOrDefault(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func envIntOrDefault(key string, fallback int) int {
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed <= 0 {
+		slog.Warn("invalid integer environment variable, using default", "key", key, "value", value, "default", fallback)
+		return fallback
+	}
+	return parsed
 }

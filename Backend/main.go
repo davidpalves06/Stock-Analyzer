@@ -1,15 +1,21 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
 	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/joho/godotenv"
 
 	"StockAnalyzer/internal/client"
 	"StockAnalyzer/internal/config"
+	"StockAnalyzer/internal/database"
 	"StockAnalyzer/internal/handler"
 	"StockAnalyzer/internal/logger"
 	"StockAnalyzer/internal/middleware"
@@ -32,6 +38,11 @@ func main() {
 	// Initialize AlphaVantage client with config
 	avClient := client.NewAlphaVantageClient(cfg.AlphaVantage.Host, cfg.AlphaVantage.APIKey)
 	fmpClient := client.NewFMPClient(cfg.FMP.Host, cfg.FMP.APIKey)
+	databaseConnection, err := database.NewPostgres(context.Background(), cfg.Database)
+	if err != nil {
+		log.Fatalf("Failed to connect to PostgreSQL: %v", err)
+	}
+	defer databaseConnection.Close()
 	companyStore := storage.NewCompanyFileStore("companies")
 
 	// Initialize service with dependencies
@@ -57,13 +68,42 @@ func main() {
 
 	handler := logger.LoggingMiddleware(middleware.CORSMiddleware(mux))
 
-	slog.Info("Starting server on :8080",
-		"address", ":8080",
+	server := &http.Server{
+		Addr:    cfg.Server.Address,
+		Handler: handler,
+	}
+
+	slog.Info("Starting server",
+		"address", cfg.Server.Address,
 		slog.Time("startTime", time.Now()))
 
-	err = http.ListenAndServe(":8080", handler)
-	if err != nil {
-		log.Fatalf("Server failed to start: %v", err)
+	serverErrors := make(chan error, 1)
+	go func() {
+		serverErrors <- server.ListenAndServe()
+	}()
+
+	signalContext, stopSignal := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignal()
+
+	select {
+	case err := <-serverErrors:
+		if !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("server failed", "error", err)
+			return
+		}
+	case <-signalContext.Done():
+		slog.Info("shutdown signal received")
+
+		shutdownContext, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownContext); err != nil {
+			slog.Error("graceful server shutdown failed", "error", err)
+			return
+		}
+		if err := <-serverErrors; err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("server stopped with an error", "error", err)
+			return
+		}
 	}
 
 	slog.Info("Server shutdown",

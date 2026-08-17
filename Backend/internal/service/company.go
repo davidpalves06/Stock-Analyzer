@@ -400,7 +400,7 @@ func calculateAverageRevenueGrowth(reports []model.IncomeStatementReport) (float
 func parseFinancialValue(field, value string) (float64, error) {
 	value = strings.TrimSpace(value)
 	if value == "" || strings.EqualFold(value, "none") {
-		return 0, fmt.Errorf("%s is missing from the latest annual report", field)
+		return 0, nil
 	}
 	parsed, err := strconv.ParseFloat(value, 64)
 	if err != nil {
