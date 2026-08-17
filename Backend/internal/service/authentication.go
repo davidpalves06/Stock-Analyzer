@@ -1,0 +1,124 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"net/mail"
+	"strings"
+	"unicode"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"StockAnalyzer/internal/model"
+)
+
+// UserCreator persists a newly registered user.
+type UserCreator interface {
+	CreateUser(ctx context.Context, user model.User) (model.User, error)
+}
+
+// UserReader retrieves persisted users.
+type UserReader interface {
+	GetByUsername(ctx context.Context, username string) (model.User, error)
+}
+
+// UserStore provides the persistence operations required by authentication.
+type UserStore interface {
+	UserCreator
+	UserReader
+}
+
+// AuthenticationService contains registration and profile business logic.
+type AuthenticationService struct {
+	userStore UserStore
+}
+
+func NewAuthenticationService(userStore UserStore) (*AuthenticationService, error) {
+	if userStore == nil {
+		return nil, fmt.Errorf("user store is required")
+	}
+	return &AuthenticationService{userStore: userStore}, nil
+}
+
+func (service *AuthenticationService) Register(ctx context.Context, email, username, password string) (model.User, error) {
+	email = strings.TrimSpace(email)
+	username = strings.ToLower(strings.TrimSpace(username))
+	if email == "" {
+		return model.User{}, fmt.Errorf("email is invalid")
+	}
+	if !validEmail(email) {
+		return model.User{}, fmt.Errorf("email has an invalid format")
+	}
+	if !validUsername(username) {
+		return model.User{}, fmt.Errorf("username is invalid")
+	}
+	if password == "" {
+		return model.User{}, fmt.Errorf("password is invalid")
+	}
+	if !validPassword(password) {
+		return model.User{}, fmt.Errorf("password must contain at least one uppercase letter and one digit")
+	}
+
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return model.User{}, fmt.Errorf("hash password: %w", err)
+	}
+
+	user, err := service.userStore.CreateUser(ctx, model.User{
+		Email:    email,
+		Username: username,
+		Password: string(passwordHash),
+	})
+	if err != nil {
+		return model.User{}, fmt.Errorf("%w", err)
+	}
+	user.Password = ""
+	return user, nil
+}
+
+func validUsername(username string) bool {
+	return !(username == "" || len(username) < 6)
+}
+
+func validEmail(email string) bool {
+	parsed, err := mail.ParseAddress(email)
+	return err == nil && parsed.Address == email && strings.Contains(email, "@")
+}
+
+func validPassword(password string) bool {
+	var hasUppercase, hasDigit bool
+	for _, character := range password {
+		hasUppercase = hasUppercase || unicode.IsUpper(character)
+		hasDigit = hasDigit || unicode.IsDigit(character)
+	}
+	return hasUppercase && hasDigit
+}
+
+func (service *AuthenticationService) GetProfile(ctx context.Context, username string) (model.UserProfile, error) {
+	username = strings.ToLower(strings.TrimSpace(username))
+	if username == "" {
+		return model.UserProfile{}, fmt.Errorf("username is required")
+	}
+
+	user, err := service.userStore.GetByUsername(ctx, username)
+	if err != nil {
+		return model.UserProfile{}, fmt.Errorf("get user profile: %w", err)
+	}
+	return model.UserProfile{Username: user.Username, Email: user.Email}, nil
+}
+
+func (service *AuthenticationService) Login(ctx context.Context, username, password string) error {
+	username = strings.ToLower(strings.TrimSpace(username))
+	if username == "" || password == "" {
+		return fmt.Errorf("invalid credentials")
+	}
+
+	user, err := service.userStore.GetByUsername(ctx, username)
+	if err != nil {
+		return fmt.Errorf("invalid credentials")
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
+		return fmt.Errorf("invalid credentials")
+	}
+	return nil
+}

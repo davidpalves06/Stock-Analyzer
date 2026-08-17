@@ -29,6 +29,7 @@ This skill provides guidelines, best practices, and standard patterns for Go (Go
 
 ### Testing
 
+- **Implement tests for feature implemented**: When implementing new features or changing existing features, always create new tests or modify existings ones to validate behaviour
 - **Write Table-Driven Tests**: Use slices of structs to run multiple test cases through the same logic.
 - **Use `testify` for Assertions**: (Optional) Use `github.com/stretchr/testify` for cleaner assertions.
 - **Mock Dependencies**: Use interfaces to mock external dependencies like databases or APIs.

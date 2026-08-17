@@ -1,0 +1,60 @@
+package company
+
+import (
+	"bytes"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"StockAnalyzer/internal/service"
+)
+
+func TestNewHandlerValidatesDependencies(t *testing.T) {
+	if _, err := NewHandler(nil, service.NewValuationService()); err == nil {
+		t.Fatal("expected company service error")
+	}
+	if _, err := NewHandler(&service.CompanyService{}, nil); err == nil {
+		t.Fatal("expected valuation service error")
+	}
+}
+
+func TestCompanyHandlerRoutesAndValidation(t *testing.T) {
+	handler, err := NewHandler(&service.CompanyService{}, service.NewValuationService())
+	if err != nil {
+		t.Fatalf("NewHandler returned error: %v", err)
+	}
+
+	tests := []struct {
+		name string
+		path string
+		body string
+	}{
+		{name: "DCF", path: "/valuation-models/dcf", body: `{`},
+		{name: "tradable limit", path: "/tradable-companies?maxResults=invalid"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			recording := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodGet, test.path, bytes.NewBufferString(test.body))
+			if test.name == "DCF" {
+				request.Method = http.MethodPost
+			}
+			handler.Routes().ServeHTTP(recording, request)
+			if recording.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want bad request", recording.Code)
+			}
+		})
+	}
+	for name, endpoint := range map[string]http.HandlerFunc{
+		"earnings": handler.EarningsHandler,
+		"detailed": handler.DetailedCompanyHandler,
+	} {
+		t.Run(name+" missing ticker", func(t *testing.T) {
+			recording := httptest.NewRecorder()
+			endpoint(recording, httptest.NewRequest(http.MethodGet, "/", nil))
+			if recording.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want bad request", recording.Code)
+			}
+		})
+	}
+}

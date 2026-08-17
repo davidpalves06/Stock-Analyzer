@@ -13,12 +13,14 @@ import (
 
 	"github.com/joho/godotenv"
 
+	authenticationhandler "StockAnalyzer/internal/authentication"
 	"StockAnalyzer/internal/client"
+	companyhandler "StockAnalyzer/internal/company"
 	"StockAnalyzer/internal/config"
 	"StockAnalyzer/internal/database"
-	"StockAnalyzer/internal/handler"
 	"StockAnalyzer/internal/logger"
 	"StockAnalyzer/internal/middleware"
+	"StockAnalyzer/internal/repository"
 	"StockAnalyzer/internal/service"
 	"StockAnalyzer/internal/storage"
 )
@@ -71,15 +73,31 @@ func initializeDependencies(cfg *config.Config) (*application, error) {
 		return nil, err
 	}
 
-	apiHandler, err := handler.New(companyService, service.NewValuationService())
+	userRepository, err := repository.NewUserRepository(databaseConnection.Pool())
 	if err != nil {
 		_ = databaseConnection.Close()
-		return nil, fmt.Errorf("initialize handlers: %w", err)
+		return nil, fmt.Errorf("initialize user repository: %w", err)
+	}
+	authenticationService, err := service.NewAuthenticationService(userRepository)
+	if err != nil {
+		_ = databaseConnection.Close()
+		return nil, fmt.Errorf("initialize authentication service: %w", err)
+	}
+
+	companyHTTPHandler, err := companyhandler.NewHandler(companyService, service.NewValuationService())
+	if err != nil {
+		_ = databaseConnection.Close()
+		return nil, fmt.Errorf("initialize company handler: %w", err)
+	}
+	authenticationHTTPHandler, err := authenticationhandler.NewHandler(authenticationService)
+	if err != nil {
+		_ = databaseConnection.Close()
+		return nil, fmt.Errorf("initialize authentication handler: %w", err)
 	}
 
 	return &application{
 		database: databaseConnection,
-		handler:  newHTTPHandler(apiHandler),
+		handler:  newHTTPHandler(companyHTTPHandler.Routes(), authenticationHTTPHandler.Routes()),
 	}, nil
 }
 
@@ -99,13 +117,15 @@ func newCompanyService(cfg *config.Config) (*service.CompanyService, error) {
 	return companyService, nil
 }
 
-func newHTTPHandler(apiHandler *handler.Handler) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST /company/{ticker}/earnings", apiHandler.EarningsHandler)
-	mux.HandleFunc("GET /company/{ticker}/detailed", apiHandler.DetailedCompanyHandler)
-	mux.HandleFunc("GET /tradable-companies", apiHandler.TradableCompaniesHandler)
-	mux.HandleFunc("POST /valuation-models/dcf", apiHandler.DCFHandler)
-	return logger.LoggingMiddleware(middleware.CORSMiddleware(mux))
+func newHTTPHandler(companyRoutes, authenticationRoutes http.Handler) http.Handler {
+	rootMux := http.NewServeMux()
+	rootMux.Handle("/company/", companyRoutes)
+	rootMux.Handle("/tradable-companies", companyRoutes)
+	rootMux.Handle("/valuation-models/", companyRoutes)
+	rootMux.Handle("/auth/", authenticationRoutes)
+	rootMux.Handle("/profile/", authenticationRoutes)
+
+	return logger.LoggingMiddleware(middleware.CORSMiddleware(rootMux))
 }
 
 func runServer(address string, handler http.Handler) error {
