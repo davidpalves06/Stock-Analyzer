@@ -90,7 +90,7 @@ func initializeDependencies(cfg *config.Config) (*application, error) {
 		_ = databaseConnection.Close()
 		return nil, fmt.Errorf("initialize company handler: %w", err)
 	}
-	tokenManager, err := token.NewManager(cfg.JWT.Secret, cfg.JWT.TTL)
+	tokenManager, err := token.NewManager(cfg.JWT.Secret, cfg.JWT.AccessTTL, cfg.JWT.RefreshTTL)
 	if err != nil {
 		_ = databaseConnection.Close()
 		return nil, fmt.Errorf("initialize token manager: %w", err)
@@ -103,7 +103,7 @@ func initializeDependencies(cfg *config.Config) (*application, error) {
 
 	return &application{
 		database: databaseConnection,
-		handler:  newHTTPHandler(companyHTTPHandler.Routes(), authenticationHTTPHandler.Routes()),
+		handler:  newHTTPHandler(companyHTTPHandler.Routes(), authenticationHTTPHandler.Routes(), tokenManager),
 	}, nil
 }
 
@@ -123,13 +123,14 @@ func newCompanyService(cfg *config.Config) (*service.CompanyService, error) {
 	return companyService, nil
 }
 
-func newHTTPHandler(companyRoutes, authenticationRoutes http.Handler) http.Handler {
+func newHTTPHandler(companyRoutes, authenticationRoutes http.Handler, tokens middleware.TokenParser) http.Handler {
 	rootMux := http.NewServeMux()
-	rootMux.Handle("/company/", companyRoutes)
-	rootMux.Handle("/tradable-companies", companyRoutes)
-	rootMux.Handle("/valuation-models/", companyRoutes)
+	requireAuthentication := middleware.Authentication(tokens)
+	rootMux.Handle("/company/", requireAuthentication(companyRoutes))
+	rootMux.Handle("/tradable-companies", requireAuthentication(companyRoutes))
+	rootMux.Handle("/valuation-models/", requireAuthentication(companyRoutes))
 	rootMux.Handle("/auth/", authenticationRoutes)
-	rootMux.Handle("/profile/", authenticationRoutes)
+	rootMux.Handle("/profile/", requireAuthentication(authenticationRoutes))
 
 	return logger.LoggingMiddleware(middleware.CORSMiddleware(rootMux))
 }

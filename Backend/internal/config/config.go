@@ -39,8 +39,9 @@ type ServerConfig struct {
 }
 
 type JWTConfig struct {
-	Secret string
-	TTL    time.Duration
+	Secret     string
+	AccessTTL  time.Duration
+	RefreshTTL time.Duration
 }
 
 func Load() *Config {
@@ -95,8 +96,9 @@ func Load() *Config {
 			Address: envOrDefault("SERVER_ADDRESS", ":8080"),
 		},
 		JWT: JWTConfig{
-			Secret: jwtSecret,
-			TTL:    time.Duration(envIntOrDefault("JWT_TTL_HOURS", 24)) * time.Hour,
+			Secret:     jwtSecret,
+			AccessTTL:  time.Duration(envIntOrDefault("JWT_ACCESS_TTL_MINUTES", 15)) * time.Minute,
+			RefreshTTL: time.Duration(envIntOrDefault("JWT_REFRESH_TTL_DAYS", 7)) * 24 * time.Hour,
 		},
 	}
 }

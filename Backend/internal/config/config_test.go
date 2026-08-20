@@ -18,7 +18,8 @@ func TestLoadUsesEnvironmentAndDefaults(t *testing.T) {
 	t.Setenv("POSTGRES_SSLMODE", "require")
 	t.Setenv("SERVER_ADDRESS", "127.0.0.1:9090")
 	t.Setenv("JWT_SECRET", "jwt-secret")
-	t.Setenv("JWT_TTL_HOURS", "2")
+	t.Setenv("JWT_ACCESS_TTL_MINUTES", "30")
+	t.Setenv("JWT_REFRESH_TTL_DAYS", "2")
 
 	cfg := Load()
 	if cfg.AlphaVantage.Host != "https://alpha.example" || cfg.AlphaVantage.APIKey != "alpha-key" {
@@ -33,7 +34,7 @@ func TestLoadUsesEnvironmentAndDefaults(t *testing.T) {
 	if cfg.Server.Address != "127.0.0.1:9090" {
 		t.Fatalf("Server.Address = %q", cfg.Server.Address)
 	}
-	if cfg.JWT.Secret != "jwt-secret" || cfg.JWT.TTL != 2*time.Hour {
+	if cfg.JWT.Secret != "jwt-secret" || cfg.JWT.AccessTTL != 30*time.Minute || cfg.JWT.RefreshTTL != 2*24*time.Hour {
 		t.Fatalf("unexpected JWT config: %+v", cfg.JWT)
 	}
 }
@@ -41,7 +42,7 @@ func TestLoadUsesEnvironmentAndDefaults(t *testing.T) {
 func TestLoadUsesDatabaseAndServerDefaults(t *testing.T) {
 	for _, key := range []string{
 		"POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_USER", "POSTGRES_PASSWORD",
-		"POSTGRES_DB", "POSTGRES_SSLMODE", "SERVER_ADDRESS", "JWT_TTL_HOURS",
+		"POSTGRES_DB", "POSTGRES_SSLMODE", "SERVER_ADDRESS", "JWT_ACCESS_TTL_MINUTES", "JWT_REFRESH_TTL_DAYS",
 	} {
 		t.Setenv(key, "")
 	}
@@ -58,8 +59,8 @@ func TestLoadUsesDatabaseAndServerDefaults(t *testing.T) {
 	if cfg.Server.Address != ":8080" {
 		t.Fatalf("Server.Address = %q, want :8080", cfg.Server.Address)
 	}
-	if cfg.JWT.TTL != 24*time.Hour {
-		t.Fatalf("JWT.TTL = %v, want 24h", cfg.JWT.TTL)
+	if cfg.JWT.AccessTTL != 15*time.Minute || cfg.JWT.RefreshTTL != 7*24*time.Hour {
+		t.Fatalf("JWT TTLs = %v/%v, want 15m/168h", cfg.JWT.AccessTTL, cfg.JWT.RefreshTTL)
 	}
 }
 

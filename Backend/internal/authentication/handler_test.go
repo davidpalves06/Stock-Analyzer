@@ -15,6 +15,7 @@ import (
 
 	"StockAnalyzer/internal/model"
 	"StockAnalyzer/internal/service"
+	"StockAnalyzer/internal/token"
 )
 
 type fakeUserStore struct{}
@@ -57,12 +58,26 @@ func (failingUserStore) UpdateLastLogin(context.Context, uuid.UUID, time.Time) e
 }
 
 type fakeTokenGenerator struct {
-	token string
-	err   error
+	session       token.Session
+	refreshClaims token.Claims
+	err           error
 }
 
-func (generator fakeTokenGenerator) Generate(username, email string) (string, error) {
-	return generator.token, generator.err
+func (generator fakeTokenGenerator) CreateSession(username, email string) (token.Session, error) {
+	if generator.err != nil {
+		return token.Session{}, generator.err
+	}
+	if generator.session.AccessToken == "" && generator.session.RefreshToken == "" {
+		generator.session = token.Session{AccessToken: "signed-access", RefreshToken: "signed-refresh", AccessMaxAge: 900, RefreshMaxAge: 604800}
+	}
+	return generator.session, nil
+}
+
+func (generator fakeTokenGenerator) ParseRefreshToken(_ string) (token.Claims, error) {
+	if generator.err != nil {
+		return token.Claims{}, generator.err
+	}
+	return generator.refreshClaims, nil
 }
 
 func newTestHandler(store service.UserStore, tokens TokenGenerator) *Handler {
@@ -88,7 +103,7 @@ func TestNewHandlerValidatesDependencies(t *testing.T) {
 }
 
 func TestAuthenticationHandlerEndpoints(t *testing.T) {
-	handler := newTestHandler(fakeUserStore{}, fakeTokenGenerator{token: "signed-token"})
+	handler := newTestHandler(fakeUserStore{}, fakeTokenGenerator{})
 
 	tests := []struct {
 		name       string
@@ -117,7 +132,7 @@ func TestAuthenticationHandlerEndpoints(t *testing.T) {
 	}
 }
 
-func TestAuthenticationSetsHttpOnlyCookie(t *testing.T) {
+func TestAuthenticationSetsHttpOnlyCookies(t *testing.T) {
 	for name, scenario := range map[string]struct {
 		method string
 		path   string
@@ -127,24 +142,85 @@ func TestAuthenticationSetsHttpOnlyCookie(t *testing.T) {
 		"login":    {method: http.MethodPost, path: "/auth/login", body: `{"identifier":"alice","password":"Secret1"}`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			handler := newTestHandler(fakeUserStore{}, fakeTokenGenerator{token: "signed-token"})
+			handler := newTestHandler(fakeUserStore{}, fakeTokenGenerator{})
 			recording := httptest.NewRecorder()
 			request := httptest.NewRequest(scenario.method, scenario.path, strings.NewReader(scenario.body))
 			handler.Routes().ServeHTTP(recording, request)
 
 			cookies := recording.Result().Cookies()
-			if len(cookies) != 1 || cookies[0].Name != "token" || cookies[0].Value != "signed-token" {
-				t.Fatalf("unexpected cookies: %v", cookies)
+			if len(cookies) != 2 {
+				t.Fatalf("got %d cookies, want 2: %v", len(cookies), cookies)
 			}
-			if !cookies[0].HttpOnly {
-				t.Fatal("token cookie is not HttpOnly")
+			cookieByName := map[string]*http.Cookie{}
+			for _, cookie := range cookies {
+				cookieByName[cookie.Name] = cookie
+				if !cookie.HttpOnly {
+					t.Fatalf("%s cookie is not HttpOnly", cookie.Name)
+				}
+			}
+			if cookieByName["access_token"].Value != "signed-access" || cookieByName["access_token"].MaxAge != 900 {
+				t.Fatalf("unexpected access cookie: %+v", cookieByName["access_token"])
+			}
+			if cookieByName["refresh_token"].Value != "signed-refresh" || cookieByName["refresh_token"].MaxAge != 604800 {
+				t.Fatalf("unexpected refresh cookie: %+v", cookieByName["refresh_token"])
 			}
 		})
 	}
 }
 
+func TestRefreshHandlerRotatesCookies(t *testing.T) {
+	tokens := fakeTokenGenerator{
+		refreshClaims: token.Claims{Type: token.RefreshType, Username: "alice", Email: "alice@example.com"},
+		session:       token.Session{AccessToken: "new-access", RefreshToken: "new-refresh", AccessMaxAge: 900, RefreshMaxAge: 604800},
+	}
+	handler := newTestHandler(fakeUserStore{}, tokens)
+	recording := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/auth/refresh", nil)
+	request.AddCookie(&http.Cookie{Name: "refresh_token", Value: "old-refresh"})
+	handler.Routes().ServeHTTP(recording, request)
+
+	if recording.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recording.Code, http.StatusOK)
+	}
+	cookies := recording.Result().Cookies()
+	cookieByName := map[string]*http.Cookie{}
+	for _, cookie := range cookies {
+		cookieByName[cookie.Name] = cookie
+		if !cookie.HttpOnly {
+			t.Fatalf("%s cookie is not HttpOnly", cookie.Name)
+		}
+	}
+	if cookieByName["access_token"].Value != "new-access" || cookieByName["refresh_token"].Value != "new-refresh" {
+		t.Fatalf("unexpected rotated cookies: %v", cookies)
+	}
+}
+
+func TestRefreshHandlerRequiresRefreshCookie(t *testing.T) {
+	handler := newTestHandler(fakeUserStore{}, fakeTokenGenerator{})
+	recording := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/auth/refresh", nil)
+	handler.Routes().ServeHTTP(recording, request)
+
+	if recording.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", recording.Code, http.StatusUnauthorized)
+	}
+}
+
+func TestRefreshHandlerRejectsInvalidRefreshCookie(t *testing.T) {
+	tokens := fakeTokenGenerator{err: errors.New("invalid token")}
+	handler := newTestHandler(fakeUserStore{}, tokens)
+	recording := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/auth/refresh", nil)
+	request.AddCookie(&http.Cookie{Name: "refresh_token", Value: "invalid"})
+	handler.Routes().ServeHTTP(recording, request)
+
+	if recording.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", recording.Code, http.StatusUnauthorized)
+	}
+}
+
 func TestRegisterResponseContainsOnlyPublicFields(t *testing.T) {
-	handler := newTestHandler(fakeUserStore{}, fakeTokenGenerator{token: "signed-token"})
+	handler := newTestHandler(fakeUserStore{}, fakeTokenGenerator{})
 
 	recording := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/auth/register", strings.NewReader(`{"email":"a@b.com","username":"alice123","password":"Secret1"}`))

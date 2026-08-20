@@ -11,6 +11,7 @@ import (
 	"StockAnalyzer/internal/model"
 	"StockAnalyzer/internal/repository"
 	"StockAnalyzer/internal/service"
+	"StockAnalyzer/internal/token"
 )
 
 // Handler owns authentication and user profile HTTP endpoints.
@@ -19,9 +20,10 @@ type Handler struct {
 	tokens                TokenGenerator
 }
 
-// TokenGenerator signs authentication tokens for authenticated users.
+// TokenGenerator signs and validates authentication tokens.
 type TokenGenerator interface {
-	Generate(username, email string) (string, error)
+	CreateSession(username, email string) (token.Session, error)
+	ParseRefreshToken(raw string) (token.Claims, error)
 }
 
 func NewHandler(authenticationService *service.AuthenticationService, tokens TokenGenerator) (*Handler, error) {
@@ -38,6 +40,7 @@ func (handler *Handler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /auth/register", handler.RegisterHandler)
 	mux.HandleFunc("POST /auth/login", handler.LoginHandler)
+	mux.HandleFunc("POST /auth/refresh", handler.RefreshHandler)
 	mux.HandleFunc("GET /profile/{username}", handler.ProfileHandler)
 	return mux
 }
@@ -90,16 +93,49 @@ func (handler *Handler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (handler *Handler) authenticate(w http.ResponseWriter, user model.User) {
-	raw, err := handler.tokens.Generate(user.Username, user.Email)
+	session, err := handler.tokens.CreateSession(user.Username, user.Email)
 	if err != nil {
 		return
 	}
+	handler.setSessionCookies(w, session)
+}
+
+func (handler *Handler) RefreshHandler(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie("refresh_token")
+	if err != nil {
+		http.Error(w, "authentication required", http.StatusUnauthorized)
+		return
+	}
+	claims, err := handler.tokens.ParseRefreshToken(cookie.Value)
+	if err != nil {
+		http.Error(w, "invalid token", http.StatusUnauthorized)
+		return
+	}
+	session, err := handler.tokens.CreateSession(claims.Username, claims.Email)
+	if err != nil {
+		http.Error(w, "failed to refresh tokens", http.StatusInternalServerError)
+		return
+	}
+	handler.setSessionCookies(w, session)
+	w.WriteHeader(http.StatusOK)
+}
+
+func (handler *Handler) setSessionCookies(w http.ResponseWriter, session token.Session) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     "token",
-		Value:    raw,
+		Name:     "access_token",
+		Value:    session.AccessToken,
 		Path:     "/",
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
+		MaxAge:   session.AccessMaxAge,
+	})
+	http.SetCookie(w, &http.Cookie{
+		Name:     "refresh_token",
+		Value:    session.RefreshToken,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   session.RefreshMaxAge,
 	})
 }
 
