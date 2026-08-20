@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"net/mail"
 	"strings"
+	"time"
 	"unicode"
 
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
 	"StockAnalyzer/internal/model"
@@ -23,10 +25,16 @@ type UserReader interface {
 	GetByIdentifier(ctx context.Context, identifier string) (model.User, error)
 }
 
+// LastLoginUpdater records the timestamp of a successful login.
+type LastLoginUpdater interface {
+	UpdateLastLogin(ctx context.Context, id uuid.UUID, lastLoginAt time.Time) error
+}
+
 // UserStore provides the persistence operations required by authentication.
 type UserStore interface {
 	UserCreator
 	UserReader
+	LastLoginUpdater
 }
 
 // AuthenticationService contains registration and profile business logic.
@@ -74,6 +82,7 @@ func (service *AuthenticationService) Register(ctx context.Context, email, usern
 		return model.User{}, fmt.Errorf("%w", err)
 	}
 	user.Password = ""
+	service.recordLastLogin(user.ID)
 	return user, nil
 }
 
@@ -108,18 +117,28 @@ func (service *AuthenticationService) GetProfile(ctx context.Context, username s
 	return model.UserProfile{Username: user.Username, Email: user.Email}, nil
 }
 
-func (service *AuthenticationService) Login(ctx context.Context, identifier, password string) error {
+func (service *AuthenticationService) Login(ctx context.Context, identifier, password string) (model.User, error) {
 	identifier = strings.TrimSpace(identifier)
 	if identifier == "" || password == "" {
-		return fmt.Errorf("invalid credentials")
+		return model.User{}, fmt.Errorf("invalid credentials")
 	}
 
 	user, err := service.userStore.GetByIdentifier(ctx, identifier)
 	if err != nil {
-		return fmt.Errorf("invalid credentials")
+		return model.User{}, fmt.Errorf("invalid credentials")
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
-		return fmt.Errorf("invalid credentials")
+		return model.User{}, fmt.Errorf("invalid credentials")
 	}
-	return nil
+	user.Password = ""
+	service.recordLastLogin(user.ID)
+	return user, nil
+}
+
+func (service *AuthenticationService) recordLastLogin(id uuid.UUID) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = service.userStore.UpdateLastLogin(ctx, id, time.Now().UTC())
+	}()
 }

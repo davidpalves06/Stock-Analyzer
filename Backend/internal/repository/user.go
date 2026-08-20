@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -23,6 +24,7 @@ const PostgresDuplicateError = "23505"
 // It keeps the repository easy to test and decoupled from a concrete pool.
 type QueryRower interface {
 	QueryRow(ctx context.Context, query string, args ...any) pgx.Row
+	Exec(ctx context.Context, query string, args ...any) (pgconn.CommandTag, error)
 }
 
 // UserRepository reads users from PostgreSQL.
@@ -42,7 +44,7 @@ func (repository *UserRepository) CreateUser(ctx context.Context, user model.Use
 	const query = `
 INSERT INTO users (id, username, email, password)
 VALUES ($1, $2, $3, $4)
-RETURNING id, username, email, password, created_at, modified_at, deleted, deleted_at`
+RETURNING id, username, email, password, created_at, modified_at, deleted, deleted_at, last_login_at`
 
 	var created model.User
 	username := strings.ToLower(strings.TrimSpace(user.Username))
@@ -55,6 +57,7 @@ RETURNING id, username, email, password, created_at, modified_at, deleted, delet
 		&created.ModifiedAt,
 		&created.Deleted,
 		&created.DeletedAt,
+		&created.LastLoginAt,
 	)
 	if err != nil {
 		var postgresError *pgconn.PgError
@@ -81,7 +84,7 @@ func (repository *UserRepository) GetByIdentifier(ctx context.Context, identifie
 
 func (repository *UserRepository) get(ctx context.Context, whereClause, value string) (model.User, error) {
 	query := fmt.Sprintf(`
-SELECT id, username, email, password, created_at, modified_at, deleted, deleted_at
+SELECT id, username, email, password, created_at, modified_at, deleted, deleted_at, last_login_at
 FROM users
 WHERE %s AND deleted = FALSE`, whereClause)
 
@@ -95,6 +98,7 @@ WHERE %s AND deleted = FALSE`, whereClause)
 		&user.ModifiedAt,
 		&user.Deleted,
 		&user.DeletedAt,
+		&user.LastLoginAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.User{}, fmt.Errorf("get user: %w", ErrUserNotFound)
@@ -103,4 +107,13 @@ WHERE %s AND deleted = FALSE`, whereClause)
 		return model.User{}, fmt.Errorf("get user: %w", err)
 	}
 	return user, nil
+}
+
+func (repository *UserRepository) UpdateLastLogin(ctx context.Context, id uuid.UUID, lastLoginAt time.Time) error {
+	const query = `UPDATE users SET last_login_at = $2 WHERE id = $1`
+	_, err := repository.db.Exec(ctx, query, id, lastLoginAt)
+	if err != nil {
+		return fmt.Errorf("update last login: %w", err)
+	}
+	return nil
 }

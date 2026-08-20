@@ -23,6 +23,7 @@ import (
 	"StockAnalyzer/internal/repository"
 	"StockAnalyzer/internal/service"
 	"StockAnalyzer/internal/storage"
+	"StockAnalyzer/internal/token"
 )
 
 func main() {
@@ -89,7 +90,12 @@ func initializeDependencies(cfg *config.Config) (*application, error) {
 		_ = databaseConnection.Close()
 		return nil, fmt.Errorf("initialize company handler: %w", err)
 	}
-	authenticationHTTPHandler, err := authenticationhandler.NewHandler(authenticationService)
+	tokenManager, err := token.NewManager(cfg.JWT.Secret, cfg.JWT.TTL)
+	if err != nil {
+		_ = databaseConnection.Close()
+		return nil, fmt.Errorf("initialize token manager: %w", err)
+	}
+	authenticationHTTPHandler, err := authenticationhandler.NewHandler(authenticationService, tokenManager)
 	if err != nil {
 		_ = databaseConnection.Close()
 		return nil, fmt.Errorf("initialize authentication handler: %w", err)

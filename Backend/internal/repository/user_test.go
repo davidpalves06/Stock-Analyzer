@@ -26,6 +26,12 @@ func (fake *fakeQueryRower) QueryRow(_ context.Context, query string, args ...an
 	return fake.row
 }
 
+func (fake *fakeQueryRower) Exec(_ context.Context, query string, args ...any) (pgconn.CommandTag, error) {
+	fake.query = query
+	fake.args = args
+	return pgconn.CommandTag{}, nil
+}
+
 type fakeRow struct {
 	err error
 }
@@ -37,7 +43,8 @@ func (row fakeRow) Scan(dest ...any) error {
 	createdAt := time.Date(2026, time.January, 1, 12, 0, 0, 0, time.UTC)
 	modifiedAt := createdAt.Add(time.Hour)
 	deletedAt := (*time.Time)(nil)
-	values := []any{uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), "alice", "alice@example.com", "bcrypt-hash", createdAt, modifiedAt, false, deletedAt}
+	lastLoginAt := (*time.Time)(nil)
+	values := []any{uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), "alice", "alice@example.com", "bcrypt-hash", createdAt, modifiedAt, false, deletedAt, lastLoginAt}
 	for index := range dest {
 		switch value := dest[index].(type) {
 		case *uuid.UUID:
@@ -161,6 +168,20 @@ func TestGetUserErrors(t *testing.T) {
 				t.Fatalf("error = %v, want ErrUserNotFound", err)
 			}
 		})
+	}
+}
+
+func TestUpdateLastLogin(t *testing.T) {
+	fake := &fakeQueryRower{}
+	repository, _ := NewUserRepository(fake)
+	id := uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
+	lastLoginAt := time.Date(2026, time.January, 2, 15, 30, 0, 0, time.UTC)
+
+	if err := repository.UpdateLastLogin(context.Background(), id, lastLoginAt); err != nil {
+		t.Fatalf("UpdateLastLogin returned error: %v", err)
+	}
+	if !strings.Contains(fake.query, "UPDATE users") || !strings.Contains(fake.query, "last_login_at") || fake.args[0] != id || fake.args[1] != lastLoginAt {
+		t.Fatalf("unexpected update query: %q args=%v", fake.query, fake.args)
 	}
 }
 

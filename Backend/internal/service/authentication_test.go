@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
@@ -13,9 +14,10 @@ import (
 )
 
 type fakeUserCreator struct {
-	user  model.User
-	err   error
-	input model.User
+	user       model.User
+	err        error
+	input      model.User
+	lastLogins chan uuid.UUID
 }
 
 func (creator *fakeUserCreator) CreateUser(_ context.Context, user model.User) (model.User, error) {
@@ -27,6 +29,13 @@ func (creator *fakeUserCreator) CreateUser(_ context.Context, user model.User) (
 		creator.user = user
 	}
 	return creator.user, nil
+}
+
+func (creator *fakeUserCreator) UpdateLastLogin(_ context.Context, id uuid.UUID, _ time.Time) error {
+	if creator.lastLogins != nil {
+		creator.lastLogins <- id
+	}
+	return creator.err
 }
 
 func (creator *fakeUserCreator) GetByUsername(_ context.Context, username string) (model.User, error) {
@@ -132,11 +141,27 @@ func TestLogin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateFromPassword returned error: %v", err)
 	}
-	service, _ := NewAuthenticationService(&fakeUserCreator{user: model.User{Password: string(hash)}})
-	if err := service.Login(context.Background(), "alice", "Secret1"); err != nil {
+	creator := &fakeUserCreator{
+		user:       model.User{ID: uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), Username: "alice", Email: "alice@example.com", Password: string(hash)},
+		lastLogins: make(chan uuid.UUID, 1),
+	}
+	service, _ := NewAuthenticationService(creator)
+	user, err := service.Login(context.Background(), "alice", "Secret1")
+	if err != nil {
 		t.Fatalf("Login returned error: %v", err)
 	}
-	if err := service.Login(context.Background(), "alice@example.com", "Secret1"); err != nil {
+	if user.Username != "alice" || user.Email != "alice@example.com" || user.Password != "" {
+		t.Fatalf("unexpected logged in user: %+v", user)
+	}
+	select {
+	case id := <-creator.lastLogins:
+		if id != user.ID {
+			t.Fatalf("recorded last login for id %v, want %v", id, user.ID)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("last login was not recorded asynchronously")
+	}
+	if _, err := service.Login(context.Background(), "alice@example.com", "Secret1"); err != nil {
 		t.Fatalf("Login with email returned error: %v", err)
 	}
 	for name, password := range map[string]string{
@@ -144,12 +169,12 @@ func TestLogin(t *testing.T) {
 		"empty password": "",
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := service.Login(context.Background(), "alice", password); err == nil {
+			if _, err := service.Login(context.Background(), "alice", password); err == nil {
 				t.Fatal("expected login error")
 			}
 		})
 	}
-	if err := service.Login(context.Background(), "", "Secret1"); err == nil {
-		t.Fatal("expected empty username error")
+	if _, err := service.Login(context.Background(), "", "Secret1"); err == nil {
+		t.Fatal("expected empty identifier error")
 	}
 }

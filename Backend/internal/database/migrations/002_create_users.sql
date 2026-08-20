@@ -8,7 +8,8 @@ CREATE TABLE users (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted BOOLEAN NOT NULL DEFAULT FALSE,
-    deleted_at TIMESTAMPTZ
+    deleted_at TIMESTAMPTZ,
+    last_login_at TIMESTAMPTZ
 );
 
 CREATE INDEX users_username_active_idx ON users (username) WHERE deleted = FALSE;

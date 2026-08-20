@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"StockAnalyzer/internal/model"
 	"StockAnalyzer/internal/repository"
 	"StockAnalyzer/internal/service"
 )
@@ -15,13 +16,22 @@ import (
 // Handler owns authentication and user profile HTTP endpoints.
 type Handler struct {
 	authenticationService *service.AuthenticationService
+	tokens                TokenGenerator
 }
 
-func NewHandler(authenticationService *service.AuthenticationService) (*Handler, error) {
+// TokenGenerator signs authentication tokens for authenticated users.
+type TokenGenerator interface {
+	Generate(username, email string) (string, error)
+}
+
+func NewHandler(authenticationService *service.AuthenticationService, tokens TokenGenerator) (*Handler, error) {
 	if authenticationService == nil {
 		return nil, errors.New("authentication service is required")
 	}
-	return &Handler{authenticationService: authenticationService}, nil
+	if tokens == nil {
+		return nil, errors.New("token generator is required")
+	}
+	return &Handler{authenticationService: authenticationService, tokens: tokens}, nil
 }
 
 func (handler *Handler) Routes() http.Handler {
@@ -60,6 +70,7 @@ func (handler *Handler) RegisterHandler(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	handler.authenticate(w, user)
 	writeJSONStatus(w, http.StatusCreated, registerResponse{ID: user.ID, Username: user.Username, Email: user.Email})
 }
 
@@ -69,11 +80,27 @@ func (handler *Handler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	if err := handler.authenticationService.Login(r.Context(), request.Identifier, request.Password); err != nil {
+	user, err := handler.authenticationService.Login(r.Context(), request.Identifier, request.Password)
+	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	w.WriteHeader(http.StatusOK)
+	handler.authenticate(w, user)
+	writeJSONStatus(w, http.StatusOK, registerResponse{ID: user.ID, Username: user.Username, Email: user.Email})
+}
+
+func (handler *Handler) authenticate(w http.ResponseWriter, user model.User) {
+	raw, err := handler.tokens.Generate(user.Username, user.Email)
+	if err != nil {
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     "token",
+		Value:    raw,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 func (handler *Handler) ProfileHandler(w http.ResponseWriter, r *http.Request) {
