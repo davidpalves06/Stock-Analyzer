@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -36,6 +37,19 @@ func (creator *fakeUserCreator) GetByUsername(_ context.Context, username string
 	user.Username = username
 	if user.Email == "" {
 		user.Email = "alice@example.com"
+	}
+	return user, nil
+}
+
+func (creator *fakeUserCreator) GetByIdentifier(_ context.Context, identifier string) (model.User, error) {
+	if creator.err != nil {
+		return model.User{}, creator.err
+	}
+	user := creator.user
+	if strings.Contains(identifier, "@") {
+		user.Email = identifier
+	} else {
+		user.Username = identifier
 	}
 	return user, nil
 }
@@ -77,6 +91,7 @@ func TestRegisterValidatesInputAndCreatorErrors(t *testing.T) {
 		"email format":       {"alice", "alice123", "Secret1"},
 		"username":           {"alice@example.com", "", "Secret1"},
 		"username_length":    {"alice@example.com", "alice", "Secret1"},
+		"username too long":  {"alice@example.com", "averylongusernameover20characters", "Secret1"},
 		"password":           {"alice@example.com", "alice123", ""},
 		"password uppercase": {"alice@example.com", "alice123", "secret1"},
 		"password digit":     {"alice@example.com", "alice123", "Secret"},
@@ -120,6 +135,9 @@ func TestLogin(t *testing.T) {
 	service, _ := NewAuthenticationService(&fakeUserCreator{user: model.User{Password: string(hash)}})
 	if err := service.Login(context.Background(), "alice", "Secret1"); err != nil {
 		t.Fatalf("Login returned error: %v", err)
+	}
+	if err := service.Login(context.Background(), "alice@example.com", "Secret1"); err != nil {
+		t.Fatalf("Login with email returned error: %v", err)
 	}
 	for name, password := range map[string]string{
 		"wrong password": "wrong",

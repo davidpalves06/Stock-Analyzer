@@ -72,24 +72,18 @@ RETURNING id, username, email, password, created_at, modified_at, deleted, delet
 }
 
 func (repository *UserRepository) GetByUsername(ctx context.Context, username string) (model.User, error) {
-	return repository.get(ctx, "username", strings.ToLower(strings.TrimSpace(username)))
+	return repository.get(ctx, "username = LOWER($1)", strings.ToLower(strings.TrimSpace(username)))
 }
 
-func (repository *UserRepository) GetByEmail(ctx context.Context, email string) (model.User, error) {
-	return repository.get(ctx, "email", email)
+func (repository *UserRepository) GetByIdentifier(ctx context.Context, identifier string) (model.User, error) {
+	return repository.get(ctx, "(username = LOWER($1) OR email = $1)", strings.TrimSpace(identifier))
 }
 
-func (repository *UserRepository) get(ctx context.Context, field, value string) (model.User, error) {
-	queryField := field
-	if field == "username" {
-		queryField = "username = LOWER($1)"
-	} else {
-		queryField = "email = $1"
-	}
+func (repository *UserRepository) get(ctx context.Context, whereClause, value string) (model.User, error) {
 	query := fmt.Sprintf(`
 SELECT id, username, email, password, created_at, modified_at, deleted, deleted_at
 FROM users
-WHERE %s AND deleted = FALSE`, queryField)
+WHERE %s AND deleted = FALSE`, whereClause)
 
 	var user model.User
 	err := repository.db.QueryRow(ctx, query, value).Scan(
@@ -103,10 +97,10 @@ WHERE %s AND deleted = FALSE`, queryField)
 		&user.DeletedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.User{}, fmt.Errorf("get user by %s: %w", field, ErrUserNotFound)
+		return model.User{}, fmt.Errorf("get user: %w", ErrUserNotFound)
 	}
 	if err != nil {
-		return model.User{}, fmt.Errorf("get user by %s: %w", field, err)
+		return model.User{}, fmt.Errorf("get user: %w", err)
 	}
 	return user, nil
 }

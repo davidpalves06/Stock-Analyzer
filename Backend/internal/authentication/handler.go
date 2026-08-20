@@ -39,8 +39,8 @@ type registerRequest struct {
 }
 
 type loginRequest struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
+	Identifier string `json:"identifier"`
+	Password   string `json:"password"`
 }
 
 type registerResponse struct {
@@ -69,7 +69,7 @@ func (handler *Handler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	if err := handler.authenticationService.Login(r.Context(), request.Username, request.Password); err != nil {
+	if err := handler.authenticationService.Login(r.Context(), request.Identifier, request.Password); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}

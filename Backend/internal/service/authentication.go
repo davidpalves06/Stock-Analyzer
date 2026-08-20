@@ -20,6 +20,7 @@ type UserCreator interface {
 // UserReader retrieves persisted users.
 type UserReader interface {
 	GetByUsername(ctx context.Context, username string) (model.User, error)
+	GetByIdentifier(ctx context.Context, identifier string) (model.User, error)
 }
 
 // UserStore provides the persistence operations required by authentication.
@@ -77,7 +78,7 @@ func (service *AuthenticationService) Register(ctx context.Context, email, usern
 }
 
 func validUsername(username string) bool {
-	return !(username == "" || len(username) < 6)
+	return !(username == "" || len(username) < 6 || len(username) > 20)
 }
 
 func validEmail(email string) bool {
@@ -107,13 +108,13 @@ func (service *AuthenticationService) GetProfile(ctx context.Context, username s
 	return model.UserProfile{Username: user.Username, Email: user.Email}, nil
 }
 
-func (service *AuthenticationService) Login(ctx context.Context, username, password string) error {
-	username = strings.ToLower(strings.TrimSpace(username))
-	if username == "" || password == "" {
+func (service *AuthenticationService) Login(ctx context.Context, identifier, password string) error {
+	identifier = strings.TrimSpace(identifier)
+	if identifier == "" || password == "" {
 		return fmt.Errorf("invalid credentials")
 	}
 
-	user, err := service.userStore.GetByUsername(ctx, username)
+	user, err := service.userStore.GetByIdentifier(ctx, identifier)
 	if err != nil {
 		return fmt.Errorf("invalid credentials")
 	}

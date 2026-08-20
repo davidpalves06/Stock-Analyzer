@@ -126,16 +126,23 @@ func TestCreateUserMapsUniqueConstraints(t *testing.T) {
 	}
 }
 
-func TestGetUserByEmail(t *testing.T) {
-	fake := &fakeQueryRower{row: fakeRow{}}
-	repository, _ := NewUserRepository(fake)
-	user, err := repository.GetByEmail(context.Background(), "alice@example.com")
-	if err != nil {
-		t.Fatalf("GetByEmail returned error: %v", err)
-	}
-	assertUser(t, user)
-	if fake.args[0] != "alice@example.com" || !strings.Contains(fake.query, "email = $1") {
-		t.Fatalf("unexpected query: %q args=%v", fake.query, fake.args)
+func TestGetUserByIdentifier(t *testing.T) {
+	for name, input := range map[string]string{
+		"username": "alice",
+		"email":    "alice@example.com",
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := &fakeQueryRower{row: fakeRow{}}
+			repository, _ := NewUserRepository(fake)
+			user, err := repository.GetByIdentifier(context.Background(), input)
+			if err != nil {
+				t.Fatalf("GetByIdentifier returned error: %v", err)
+			}
+			assertUser(t, user)
+			if fake.args[0] != input || !strings.Contains(fake.query, "(username = LOWER($1) OR email = $1)") || !strings.Contains(fake.query, "deleted = FALSE") {
+				t.Fatalf("unexpected query: %q args=%v", fake.query, fake.args)
+			}
+		})
 	}
 }
 

@@ -28,6 +28,11 @@ func (fakeUserStore) GetByUsername(_ context.Context, username string) (model.Us
 	return model.User{Username: username, Email: "user@example.com", Password: string(hash)}, nil
 }
 
+func (fakeUserStore) GetByIdentifier(_ context.Context, identifier string) (model.User, error) {
+	hash, _ := bcrypt.GenerateFromPassword([]byte("Secret1"), bcrypt.DefaultCost)
+	return model.User{Username: "alice", Email: "user@example.com", Password: string(hash)}, nil
+}
+
 type failingUserStore struct{}
 
 func (failingUserStore) CreateUser(context.Context, model.User) (model.User, error) {
@@ -35,6 +40,10 @@ func (failingUserStore) CreateUser(context.Context, model.User) (model.User, err
 }
 
 func (failingUserStore) GetByUsername(context.Context, string) (model.User, error) {
+	return model.User{}, errors.New("database unavailable")
+}
+
+func (failingUserStore) GetByIdentifier(context.Context, string) (model.User, error) {
 	return model.User{}, errors.New("database unavailable")
 }
 
@@ -63,6 +72,7 @@ func TestAuthenticationHandlerEndpoints(t *testing.T) {
 	}{
 		{name: "register", method: http.MethodPost, path: "/auth/register", body: `{"email":"a@b.com","username":"alice123","password":"Secret1"}`, wantStatus: http.StatusCreated},
 		{name: "login", method: http.MethodPost, path: "/auth/login", body: `{"username":"alice","password":"Secret1"}`, wantStatus: http.StatusOK},
+		{name: "login email", method: http.MethodPost, path: "/auth/login", body: `{"username":"alice@example.com","password":"Secret1"}`, wantStatus: http.StatusOK},
 		{name: "profile", method: http.MethodGet, path: "/profile/alice", wantStatus: http.StatusOK},
 	}
 	for _, test := range tests {
