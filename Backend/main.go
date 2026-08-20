@@ -125,12 +125,12 @@ func newCompanyService(cfg *config.Config) (*service.CompanyService, error) {
 
 func newHTTPHandler(companyRoutes, authenticationRoutes http.Handler, tokens middleware.TokenParser) http.Handler {
 	rootMux := http.NewServeMux()
-	requireAuthentication := middleware.Authentication(tokens)
-	rootMux.Handle("/company/", requireAuthentication(companyRoutes))
-	rootMux.Handle("/tradable-companies", requireAuthentication(companyRoutes))
-	rootMux.Handle("/valuation-models/", requireAuthentication(companyRoutes))
+	//requireAuthentication := middleware.Authentication(tokens)
+	rootMux.Handle("/company/", companyRoutes)
+	rootMux.Handle("/tradable-companies", companyRoutes)
+	rootMux.Handle("/valuation-models/", companyRoutes)
 	rootMux.Handle("/auth/", authenticationRoutes)
-	rootMux.Handle("/profile/", requireAuthentication(authenticationRoutes))
+	rootMux.Handle("/profile/", authenticationRoutes)
 
 	return logger.LoggingMiddleware(middleware.CORSMiddleware(rootMux))
 }
