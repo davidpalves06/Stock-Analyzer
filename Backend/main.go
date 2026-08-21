@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -13,69 +13,131 @@ import (
 
 	"github.com/joho/godotenv"
 
+	authenticationhandler "StockAnalyzer/internal/authentication"
 	"StockAnalyzer/internal/client"
+	companyhandler "StockAnalyzer/internal/company"
 	"StockAnalyzer/internal/config"
 	"StockAnalyzer/internal/database"
-	"StockAnalyzer/internal/handler"
 	"StockAnalyzer/internal/logger"
 	"StockAnalyzer/internal/middleware"
+	"StockAnalyzer/internal/repository"
 	"StockAnalyzer/internal/service"
 	"StockAnalyzer/internal/storage"
+	"StockAnalyzer/internal/token"
 )
 
 func main() {
-	// Load .env file for local development
+	configureLogger()
+	cfg := config.Load()
+
+	application, err := initializeDependencies(cfg)
+	if err != nil {
+		slog.Error("failed to initialize application", "error", err)
+		return
+	}
+	defer func() {
+		if err := application.Close(); err != nil {
+			slog.Error("failed to close application resources", "error", err)
+		}
+	}()
+
+	if err := runServer(cfg.Server.Address, application.handler); err != nil {
+		slog.Error("server failed", "error", err)
+		return
+	}
+
+	slog.Info("Server shutdown",
+		slog.Time("endTime", time.Now()))
+}
+
+type application struct {
+	database *database.Postgres
+	handler  http.Handler
+}
+
+func configureLogger() {
 	if err := godotenv.Load(); err != nil {
 		slog.Warn("No .env file found, using system environment variables")
 	}
+	slog.SetDefault(logger.New())
+}
 
-	jsonLogger := logger.New()
-	slog.SetDefault(jsonLogger)
-
-	// Load configuration from environment variables
-	cfg := config.Load()
-
-	// Initialize AlphaVantage client with config
-	avClient := client.NewAlphaVantageClient(cfg.AlphaVantage.Host, cfg.AlphaVantage.APIKey)
-	fmpClient := client.NewFMPClient(cfg.FMP.Host, cfg.FMP.APIKey)
+func initializeDependencies(cfg *config.Config) (*application, error) {
 	databaseConnection, err := database.NewPostgres(context.Background(), cfg.Database)
 	if err != nil {
-		log.Fatalf("Failed to connect to PostgreSQL: %v", err)
+		return nil, fmt.Errorf("connect to PostgreSQL: %w", err)
 	}
-	defer databaseConnection.Close()
+
+	companyService, err := newCompanyService(cfg)
+	if err != nil {
+		_ = databaseConnection.Close()
+		return nil, err
+	}
+
+	userRepository, err := repository.NewUserRepository(databaseConnection.Pool())
+	if err != nil {
+		_ = databaseConnection.Close()
+		return nil, fmt.Errorf("initialize user repository: %w", err)
+	}
+	authenticationService, err := service.NewAuthenticationService(userRepository)
+	if err != nil {
+		_ = databaseConnection.Close()
+		return nil, fmt.Errorf("initialize authentication service: %w", err)
+	}
+
+	companyHTTPHandler, err := companyhandler.NewHandler(companyService, service.NewValuationService())
+	if err != nil {
+		_ = databaseConnection.Close()
+		return nil, fmt.Errorf("initialize company handler: %w", err)
+	}
+	tokenManager, err := token.NewManager(cfg.JWT.Secret, cfg.JWT.AccessTTL, cfg.JWT.RefreshTTL)
+	if err != nil {
+		_ = databaseConnection.Close()
+		return nil, fmt.Errorf("initialize token manager: %w", err)
+	}
+	authenticationHTTPHandler, err := authenticationhandler.NewHandler(authenticationService, tokenManager)
+	if err != nil {
+		_ = databaseConnection.Close()
+		return nil, fmt.Errorf("initialize authentication handler: %w", err)
+	}
+
+	return &application{
+		database: databaseConnection,
+		handler:  newHTTPHandler(companyHTTPHandler.Routes(), authenticationHTTPHandler.Routes(), tokenManager),
+	}, nil
+}
+
+func (application *application) Close() error {
+	return application.database.Close()
+}
+
+func newCompanyService(cfg *config.Config) (*service.CompanyService, error) {
+	avClient := client.NewAlphaVantageClient(cfg.AlphaVantage.Host, cfg.AlphaVantage.APIKey)
+	fmpClient := client.NewFMPClient(cfg.FMP.Host, cfg.FMP.APIKey)
 	companyStore := storage.NewCompanyFileStore("companies")
 
-	// Initialize service with dependencies
 	companyService, err := service.NewCompanyService(avClient, fmpClient, companyStore)
 	if err != nil {
-		log.Fatalf("Failed to initialize company service: %v", err)
+		return nil, fmt.Errorf("initialize company service: %w", err)
 	}
-	valuationService := service.NewValuationService()
+	return companyService, nil
+}
 
-	// Initialize handlers with dependencies
-	h, err := handler.New(companyService, valuationService)
-	if err != nil {
-		log.Fatalf("Failed to initialize handlers: %v", err)
-	}
+func newHTTPHandler(companyRoutes, authenticationRoutes http.Handler, tokens middleware.TokenParser) http.Handler {
+	rootMux := http.NewServeMux()
+	//requireAuthentication := middleware.Authentication(tokens)
+	rootMux.Handle("/company/", companyRoutes)
+	rootMux.Handle("/tradable-companies", companyRoutes)
+	rootMux.Handle("/valuation-models/", companyRoutes)
+	rootMux.Handle("/auth/", authenticationRoutes)
+	rootMux.Handle("/profile/", authenticationRoutes)
 
-	mux := http.NewServeMux()
+	return logger.LoggingMiddleware(middleware.CORSMiddleware(rootMux))
+}
 
-	// Register routes
-	mux.HandleFunc("POST /company/{ticker}/earnings", h.EarningsHandler)
-	mux.HandleFunc("GET /company/{ticker}/detailed", h.DetailedCompanyHandler)
-	mux.HandleFunc("GET /tradable-companies", h.TradableCompaniesHandler)
-	mux.HandleFunc("POST /valuation-models/dcf", h.DCFHandler)
-
-	handler := logger.LoggingMiddleware(middleware.CORSMiddleware(mux))
-
-	server := &http.Server{
-		Addr:    cfg.Server.Address,
-		Handler: handler,
-	}
-
-	slog.Info("Starting server",
-		"address", cfg.Server.Address,
-		slog.Time("startTime", time.Now()))
+func runServer(address string, handler http.Handler) error {
+	server := &http.Server{Addr: address, Handler: handler}
+	slog.Info("Starting server", "address", address, slog.Time("startTime", time.Now()))
 
 	serverErrors := make(chan error, 1)
 	go func() {
@@ -87,25 +149,21 @@ func main() {
 
 	select {
 	case err := <-serverErrors:
-		if !errors.Is(err, http.ErrServerClosed) {
-			slog.Error("server failed", "error", err)
-			return
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
 		}
+		return err
 	case <-signalContext.Done():
 		slog.Info("shutdown signal received")
-
-		shutdownContext, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := server.Shutdown(shutdownContext); err != nil {
-			slog.Error("graceful server shutdown failed", "error", err)
-			return
-		}
-		if err := <-serverErrors; err != nil && !errors.Is(err, http.ErrServerClosed) {
-			slog.Error("server stopped with an error", "error", err)
-			return
-		}
 	}
 
-	slog.Info("Server shutdown",
-		slog.Time("endTime", time.Now()))
+	shutdownContext, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdownContext); err != nil {
+		return fmt.Errorf("graceful shutdown: %w", err)
+	}
+	if err := <-serverErrors; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("server stopped with an error: %w", err)
+	}
+	return nil
 }

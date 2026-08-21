@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+	"time"
 )
 
 type Config struct {
@@ -11,6 +12,7 @@ type Config struct {
 	FMP          FMPConfig
 	Database     DatabaseConfig
 	Server       ServerConfig
+	JWT          JWTConfig
 }
 
 type AlphaVantageConfig struct {
@@ -34,6 +36,12 @@ type DatabaseConfig struct {
 
 type ServerConfig struct {
 	Address string
+}
+
+type JWTConfig struct {
+	Secret     string
+	AccessTTL  time.Duration
+	RefreshTTL time.Duration
 }
 
 func Load() *Config {
@@ -61,6 +69,12 @@ func Load() *Config {
 		os.Exit(1)
 	}
 
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		slog.Error("No JWT secret configured", "key", jwtSecret)
+		os.Exit(1)
+	}
+
 	return &Config{
 		AlphaVantage: AlphaVantageConfig{
 			Host:   alphaVantageHost,
@@ -80,6 +94,11 @@ func Load() *Config {
 		},
 		Server: ServerConfig{
 			Address: envOrDefault("SERVER_ADDRESS", ":8080"),
+		},
+		JWT: JWTConfig{
+			Secret:     jwtSecret,
+			AccessTTL:  time.Duration(envIntOrDefault("JWT_ACCESS_TTL_MINUTES", 15)) * time.Minute,
+			RefreshTTL: time.Duration(envIntOrDefault("JWT_REFRESH_TTL_DAYS", 7)) * 24 * time.Hour,
 		},
 	}
 }

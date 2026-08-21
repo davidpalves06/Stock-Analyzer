@@ -125,8 +125,8 @@ func (service *ValuationService) CalculateDCF(request DCFRequest) (DCFResponse, 
 	terminalValue := projectedFCF * (1 + terminalGrowthRate) / (discountRate - terminalGrowthRate)
 	presentValueOfTerminal := terminalValue / math.Pow(1+discountRate, float64(request.YearsToProject))
 	projectedEquityValue := presentValueOfForecast + presentValueOfTerminal + request.NetCash
-	projectedSharePrice := projectedEquityValue / request.SharesOutstanding
-	futureEquityValue := terminalValue + request.NetCash + futureValueOfForecast
+	projectedSharePrice := projectedEquityValue / shares
+	futureEquityValue := terminalValue + request.NetCash*math.Pow(1+discountRate, float64(request.YearsToProject)) + futureValueOfForecast
 	finalFuturePriceTarget := futureEquityValue / shares
 
 	response := DCFResponse{

@@ -13,8 +13,9 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 
+import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 
 export const navigationItems = [
@@ -30,10 +31,6 @@ export const navigationItems = [
 
 export type NavigationItem = (typeof navigationItems)[number]["label"];
 
-type SidebarProps = {
-  onLogout: () => void;
-};
-
 type Theme = "light" | "dark";
 
 function getInitialTheme(): Theme {
@@ -48,7 +45,8 @@ function getInitialTheme(): Theme {
     : "light";
 }
 
-export function Sidebar({ onLogout }: SidebarProps) {
+export function Sidebar() {
+  const { status, user, signOut } = useAuth();
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
@@ -184,61 +182,82 @@ export function Sidebar({ onLogout }: SidebarProps) {
             </button>
           </div>
 
-          {isProfileMenuOpen ? (
-            <div
-              className="absolute inset-x-3 bottom-[calc(100%-0.5rem)] rounded-lg border border-border bg-card p-1.5 shadow-lg md:inset-x-4"
-              id="profile-menu"
-              role="menu"
-            >
+          {status === "authenticated" ? (
+            <>
+              {isProfileMenuOpen ? (
+                <div
+                  className="absolute inset-x-3 bottom-[calc(100%-0.5rem)] rounded-lg border border-border bg-card p-1.5 shadow-lg md:inset-x-4"
+                  id="profile-menu"
+                  role="menu"
+                >
+                  <button
+                    className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => {
+                      setIsProfileMenuOpen(false);
+                      setIsMobileMenuOpen(false);
+                      void signOut();
+                    }}
+                    role="menuitem"
+                    type="button"
+                  >
+                    <LogOut
+                      aria-hidden="true"
+                      className="size-4 text-muted-foreground"
+                    />
+                    Log out
+                  </button>
+                </div>
+              ) : null}
+
               <button
-                className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => {
-                  setIsProfileMenuOpen(false);
-                  setIsMobileMenuOpen(false);
-                  onLogout();
-                }}
-                role="menuitem"
+                aria-controls="profile-menu"
+                aria-expanded={isProfileMenuOpen}
+                aria-haspopup="menu"
+                className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                onClick={() => setIsProfileMenuOpen((isOpen) => !isOpen)}
                 type="button"
               >
-                <LogOut
+                <span
                   aria-hidden="true"
-                  className="size-4 text-muted-foreground"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-primary ring-1 ring-primary/20"
+                >
+                  <UserRound className="size-4.5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-foreground">
+                    {user?.username}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {user?.email}
+                  </span>
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn(
+                    "size-4 text-muted-foreground transition-transform",
+                    isProfileMenuOpen && "rotate-180",
+                  )}
                 />
-                Log out
               </button>
+            </>
+          ) : status === "guest" ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                className="flex min-h-11 items-center justify-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                onClick={() => setIsMobileMenuOpen(false)}
+                to="/login"
+              >
+                Log in
+              </Link>
+              <Link
+                className="flex min-h-11 items-center justify-center rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                onClick={() => setIsMobileMenuOpen(false)}
+                to="/register"
+              >
+                Register
+              </Link>
             </div>
           ) : null}
-
-          <button
-            aria-controls="profile-menu"
-            aria-expanded={isProfileMenuOpen}
-            aria-haspopup="menu"
-            className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            onClick={() => setIsProfileMenuOpen((isOpen) => !isOpen)}
-            type="button"
-          >
-            <span
-              aria-hidden="true"
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-primary ring-1 ring-primary/20"
-            >
-              <UserRound className="size-4.5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium text-foreground">
-                Guest User
-              </span>
-              <span className="block truncate text-xs text-muted-foreground">
-                Account
-              </span>
-            </span>
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                "size-4 text-muted-foreground transition-transform",
-                isProfileMenuOpen && "rotate-180",
-              )}
-            />
-          </button>
         </div>
       </div>
     </aside>
