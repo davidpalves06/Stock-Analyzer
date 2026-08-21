@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/google/uuid"
-
 	"StockAnalyzer/internal/model"
 	"StockAnalyzer/internal/repository"
 	"StockAnalyzer/internal/service"
@@ -41,6 +39,7 @@ func (handler *Handler) Routes() http.Handler {
 	mux.HandleFunc("POST /auth/register", handler.RegisterHandler)
 	mux.HandleFunc("POST /auth/login", handler.LoginHandler)
 	mux.HandleFunc("POST /auth/refresh", handler.RefreshHandler)
+	mux.HandleFunc("POST /auth/logout", handler.LogoutHandler)
 	mux.HandleFunc("GET /profile/{username}", handler.ProfileHandler)
 	return mux
 }
@@ -57,9 +56,8 @@ type loginRequest struct {
 }
 
 type registerResponse struct {
-	ID       uuid.UUID `json:"id"`
-	Username string    `json:"username"`
-	Email    string    `json:"email"`
+	Username string `json:"username"`
+	Email    string `json:"email"`
 }
 
 func (handler *Handler) RegisterHandler(w http.ResponseWriter, r *http.Request) {
@@ -74,7 +72,7 @@ func (handler *Handler) RegisterHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	handler.authenticate(w, user)
-	writeJSONStatus(w, http.StatusCreated, registerResponse{ID: user.ID, Username: user.Username, Email: user.Email})
+	writeJSONStatus(w, http.StatusCreated, registerResponse{Username: user.Username, Email: user.Email})
 }
 
 func (handler *Handler) LoginHandler(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +87,7 @@ func (handler *Handler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	handler.authenticate(w, user)
-	writeJSONStatus(w, http.StatusOK, registerResponse{ID: user.ID, Username: user.Username, Email: user.Email})
+	writeJSONStatus(w, http.StatusOK, registerResponse{Username: user.Username, Email: user.Email})
 }
 
 func (handler *Handler) authenticate(w http.ResponseWriter, user model.User) {
@@ -116,27 +114,32 @@ func (handler *Handler) RefreshHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to refresh tokens", http.StatusInternalServerError)
 		return
 	}
+	handler.authenticationService.RecordLogin(claims.Username)
 	handler.setSessionCookies(w, session)
-	w.WriteHeader(http.StatusOK)
+	writeJSONStatus(w, http.StatusOK, model.UserProfile{Username: claims.Username, Email: claims.Email})
+}
+
+// LogoutHandler expires the session cookies, ending the user session.
+func (handler *Handler) LogoutHandler(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, authCookie("access_token", "", -1))
+	http.SetCookie(w, authCookie("refresh_token", "", -1))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func authCookie(name, value string, maxAge int) *http.Cookie {
+	return &http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+		MaxAge:   maxAge,
+	}
 }
 
 func (handler *Handler) setSessionCookies(w http.ResponseWriter, session token.Session) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     "access_token",
-		Value:    session.AccessToken,
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   session.AccessMaxAge,
-	})
-	http.SetCookie(w, &http.Cookie{
-		Name:     "refresh_token",
-		Value:    session.RefreshToken,
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   session.RefreshMaxAge,
-	})
+	http.SetCookie(w, authCookie("access_token", session.AccessToken, session.AccessMaxAge))
+	http.SetCookie(w, authCookie("refresh_token", session.RefreshToken, session.RefreshMaxAge))
 }
 
 func (handler *Handler) ProfileHandler(w http.ResponseWriter, r *http.Request) {

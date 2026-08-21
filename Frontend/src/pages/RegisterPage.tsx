@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 
 import { AuthCard } from "@/components/features/AuthCard";
 import { AuthField } from "@/components/features/AuthField";
 import { PasswordField } from "@/components/features/PasswordField";
+import { useAuth } from "@/lib/auth-context";
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -13,9 +14,6 @@ import {
   validatePasswordConfirmation,
   validateUsername,
 } from "@/lib/validation";
-
-const REGISTER_NOTICE =
-  "Registration will be connected when the authentication endpoints are added.";
 
 type RegisterErrors = {
   username?: string | null;
@@ -27,12 +25,15 @@ type RegisterErrors = {
 type RegisterField = keyof RegisterErrors;
 
 export function RegisterPage() {
+  const navigate = useNavigate();
+  const { signUp, status } = useAuth();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState<RegisterErrors>({});
-  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   function validateField(field: RegisterField, value: string): string | null {
     switch (field) {
@@ -75,6 +76,26 @@ export function RegisterPage() {
     }));
   }
 
+  async function submitRegistration() {
+    setIsSubmitting(true);
+    setError(null);
+
+    const result = await signUp(
+      username.trim(),
+      email.trim(),
+      password,
+    );
+
+    setIsSubmitting(false);
+
+    if (result.ok) {
+      navigate("/", { replace: true });
+      return;
+    }
+
+    setError(result.error);
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -86,14 +107,22 @@ export function RegisterPage() {
     };
 
     setErrors(nextErrors);
-    setNotice(
+
+    if (
       nextErrors.username ||
-        nextErrors.email ||
-        nextErrors.password ||
-        nextErrors.confirmPassword
-        ? null
-        : REGISTER_NOTICE,
-    );
+      nextErrors.email ||
+      nextErrors.password ||
+      nextErrors.confirmPassword
+    ) {
+      setError(null);
+      return;
+    }
+
+    void submitRegistration();
+  }
+
+  if (status === "authenticated") {
+    return <Navigate replace to="/" />;
   }
 
   return (
@@ -113,12 +142,12 @@ export function RegisterPage() {
       title="Create an account"
       titleId="register-title"
     >
-      {notice ? (
+      {error ? (
         <p
-          className="mb-4 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground"
-          role="status"
+          className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+          role="alert"
         >
-          {notice}
+          {error}
         </p>
       ) : null}
       <form className="space-y-4" noValidate onSubmit={handleSubmit}>
@@ -164,9 +193,10 @@ export function RegisterPage() {
         />
         <button
           className="min-h-11 w-full rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={isSubmitting}
           type="submit"
         >
-          Create account
+          {isSubmitting ? "Creating account…" : "Create account"}
         </button>
       </form>
     </AuthCard>

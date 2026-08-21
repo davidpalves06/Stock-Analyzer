@@ -11,6 +11,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"StockAnalyzer/internal/model"
+	"StockAnalyzer/internal/repository"
 )
 
 type fakeUserCreator struct {
@@ -176,5 +177,47 @@ func TestLogin(t *testing.T) {
 	}
 	if _, err := service.Login(context.Background(), "", "Secret1"); err == nil {
 		t.Fatal("expected empty identifier error")
+	}
+}
+
+func TestRecordLoginResolvesUserAndRecordsAsync(t *testing.T) {
+	userID := uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
+	creator := &fakeUserCreator{
+		user:       model.User{ID: userID, Email: "alice@example.com"},
+		lastLogins: make(chan uuid.UUID, 1),
+	}
+	service, err := NewAuthenticationService(creator)
+	if err != nil {
+		t.Fatalf("NewAuthenticationService returned error: %v", err)
+	}
+
+	service.RecordLogin("Alice")
+
+	select {
+	case id := <-creator.lastLogins:
+		if id != userID {
+			t.Fatalf("recorded last login for id %v, want %v", id, userID)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("last login was not recorded asynchronously")
+	}
+}
+
+func TestRecordLoginIgnoresUnknownUsers(t *testing.T) {
+	creator := &fakeUserCreator{
+		err:        repository.ErrUserNotFound,
+		lastLogins: make(chan uuid.UUID, 1),
+	}
+	service, err := NewAuthenticationService(creator)
+	if err != nil {
+		t.Fatalf("NewAuthenticationService returned error: %v", err)
+	}
+
+	service.RecordLogin("ghost")
+
+	select {
+	case id := <-creator.lastLogins:
+		t.Fatalf("unexpected last login record for unknown user %v", id)
+	case <-time.After(100 * time.Millisecond):
 	}
 }

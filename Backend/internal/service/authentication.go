@@ -142,3 +142,17 @@ func (service *AuthenticationService) recordLastLogin(id uuid.UUID) {
 		_ = service.userStore.UpdateLastLogin(ctx, id, time.Now().UTC())
 	}()
 }
+
+// RecordLogin records a successful session refresh for the given username by
+// updating last_login_at asynchronously.
+func (service *AuthenticationService) RecordLogin(username string) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		user, err := service.userStore.GetByUsername(ctx, strings.ToLower(strings.TrimSpace(username)))
+		if err != nil {
+			return
+		}
+		_ = service.userStore.UpdateLastLogin(ctx, user.ID, time.Now().UTC())
+	}()
+}

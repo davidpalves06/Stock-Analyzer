@@ -1,14 +1,12 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 
 import { AuthCard } from "@/components/features/AuthCard";
 import { AuthField } from "@/components/features/AuthField";
 import { PasswordField } from "@/components/features/PasswordField";
+import { useAuth } from "@/lib/auth-context";
 import { validateIdentifier } from "@/lib/validation";
-
-const LOGIN_NOTICE =
-  "Login will be connected when the authentication endpoints are added.";
 
 type LoginErrors = {
   identifier?: string | null;
@@ -16,10 +14,29 @@ type LoginErrors = {
 };
 
 export function LoginPage() {
+  const navigate = useNavigate();
+  const { signIn, status } = useAuth();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<LoginErrors>({});
-  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function submitLogin() {
+    setIsSubmitting(true);
+    setError(null);
+
+    const result = await signIn(identifier.trim(), password);
+
+    setIsSubmitting(false);
+
+    if (result.ok) {
+      navigate("/", { replace: true });
+      return;
+    }
+
+    setError(result.error);
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,9 +47,17 @@ export function LoginPage() {
     };
 
     setErrors(nextErrors);
-    setNotice(
-      nextErrors.identifier || nextErrors.password ? null : LOGIN_NOTICE,
-    );
+
+    if (nextErrors.identifier || nextErrors.password) {
+      setError(null);
+      return;
+    }
+
+    void submitLogin();
+  }
+
+  if (status === "authenticated") {
+    return <Navigate replace to="/" />;
   }
 
   return (
@@ -52,12 +77,12 @@ export function LoginPage() {
       title="Log in"
       titleId="login-title"
     >
-      {notice ? (
+      {error ? (
         <p
-          className="mb-4 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground"
-          role="status"
+          className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+          role="alert"
         >
-          {notice}
+          {error}
         </p>
       ) : null}
       <form className="space-y-4" noValidate onSubmit={handleSubmit}>
@@ -89,9 +114,10 @@ export function LoginPage() {
         />
         <button
           className="min-h-11 w-full rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={isSubmitting}
           type="submit"
         >
-          Log in
+          {isSubmitting ? "Logging in…" : "Log in"}
         </button>
       </form>
     </AuthCard>
