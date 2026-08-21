@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Route, Routes } from "react-router-dom";
 
 import { Sidebar } from "@/components/features/Sidebar";
+import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
+import { RegisterPage } from "@/pages/RegisterPage";
 import { SearchPage } from "@/pages/SearchPage";
 import { AnalystsPage } from "@/pages/company/AnalystsPage";
 import { ValuationPage } from "@/pages/company/ValuationPage";
@@ -38,6 +40,8 @@ export default function App() {
               element={<PlaceholderPage title="Credit Simulator" />}
               path="/credit-simulator/*"
             />
+            <Route element={<LoginPage />} path="/login" />
+            <Route element={<RegisterPage />} path="/register" />
             <Route element={<NotFoundPage />} path="*" />
           </Routes>
 

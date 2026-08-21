@@ -101,7 +101,7 @@ func validPassword(password string) bool {
 		hasUppercase = hasUppercase || unicode.IsUpper(character)
 		hasDigit = hasDigit || unicode.IsDigit(character)
 	}
-	return hasUppercase && hasDigit
+	return hasUppercase && hasDigit && len(password) > 6 && len(password) <= 20
 }
 
 func (service *AuthenticationService) GetProfile(ctx context.Context, username string) (model.UserProfile, error) {
