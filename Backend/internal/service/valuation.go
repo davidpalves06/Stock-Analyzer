@@ -8,16 +8,16 @@ import (
 // DCFRequest contains the assumptions used to project a company's future
 // terminal-year share price.
 type DCFRequest struct {
-	Price                        float64   `json:"price"`
-	SharesOutstanding            float64   `json:"sharesOutstanding"`
-	Revenue                      float64   `json:"revenue"`
-	NetCash                      float64   `json:"netCash"`
-	ExpectedShareDilution        float64   `json:"expectedShareDilution"`
-	YearsToProject               int       `json:"yearsToProject"`
-	FCFMarginPrediction          float64   `json:"fcfMarginPrediction"`
-	ExpectedRevenueGrowthPerYear []float64 `json:"expectedRevenueGrowthPerYear"`
-	DiscountRate                 float64   `json:"discountRate"`
-	TerminalGrowthRate           float64   `json:"terminalGrowthRate"`
+	Price                     float64 `json:"price"`
+	SharesOutstanding         float64 `json:"sharesOutstanding"`
+	Revenue                   float64 `json:"revenue"`
+	NetCash                   float64 `json:"netCash"`
+	ExpectedShareDilution     float64 `json:"expectedShareDilution"`
+	YearsToProject            int     `json:"yearsToProject"`
+	FCFMarginPrediction       float64 `json:"fcfMarginPrediction"`
+	ExpectedRevenueGrowthRate float64 `json:"expectedRevenueGrowthRate"`
+	DiscountRate              float64 `json:"discountRate"`
+	TerminalGrowthRate        float64 `json:"terminalGrowthRate"`
 }
 
 // DCFResponse contains the projected terminal-year values and implied share
@@ -74,11 +74,11 @@ func (service *ValuationService) CalculateDCF(request DCFRequest) (DCFResponse, 
 	if request.YearsToProject <= 0 {
 		return DCFResponse{}, fmt.Errorf("yearsToProject must be positive")
 	}
-	if len(request.ExpectedRevenueGrowthPerYear) != request.YearsToProject {
-		return DCFResponse{}, fmt.Errorf("expectedRevenueGrowthPerYear must contain one entry for each projected year")
-	}
 	if request.FCFMarginPrediction < 0 {
 		return DCFResponse{}, fmt.Errorf("fcfMarginPrediction must not be negative")
+	}
+	if request.ExpectedRevenueGrowthRate <= -100 {
+		return DCFResponse{}, fmt.Errorf("expectedRevenueGrowthRate must be greater than -100")
 	}
 	if request.ExpectedShareDilution <= -100 {
 		return DCFResponse{}, fmt.Errorf("expectedShareDilution must be greater than -100")
@@ -101,11 +101,8 @@ func (service *ValuationService) CalculateDCF(request DCFRequest) (DCFResponse, 
 	futureValueOfForecast := 0.0
 	projectedFCF := 0.0
 	projections := make([]DCFProjection, 0, request.YearsToProject)
-	for year, growth := range request.ExpectedRevenueGrowthPerYear {
-		if growth <= -100 {
-			return DCFResponse{}, fmt.Errorf("expectedRevenueGrowthPerYear[%d] must be greater than -100", year)
-		}
-		revenue *= 1 + growth/100
+	for year := 0; year < request.YearsToProject; year++ {
+		revenue *= 1 + request.ExpectedRevenueGrowthRate/100
 		projectedFCF = revenue * request.FCFMarginPrediction / 100
 		shares *= 1 + request.ExpectedShareDilution/100
 		presentValueOfCashFlow := projectedFCF / math.Pow(1+discountRate, float64(year+1))

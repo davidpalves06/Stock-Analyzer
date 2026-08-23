@@ -51,11 +51,10 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
   const [freeCashFlowInput, setFreeCashFlowInput] = useState(String(companyData.financials.FCF));
   const [currentFcfMarginInput, setCurrentFcfMarginInput] = useState(String(companyData.financials.FCFMargin));
   const [years, setYears] = useState(5);
-  const [revenueGrowth, setRevenueGrowth] = useState<string[]>(() => Array.from({ length: 20 }, () => "5"));
+  const [revenueGrowthRate, setRevenueGrowthRate] = useState("5");
   const [fcfMarginPrediction, setFcfMarginPrediction] = useState("10");
   const [discountRate, setDiscountRate] = useState("10");
   const [terminalGrowthRate, setTerminalGrowthRate] = useState("2.5");
-  const [isGrowthModalOpen, setIsGrowthModalOpen] = useState(false);
   const [result, setResult] = useState<DCFResponse | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +64,6 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
   const revenue = numericValue(revenueInput);
   const averageRevenueGrowth = numericValue(financials.AverageRevenueGrowthYoY);
   const freeCashFlow = numericValue(freeCashFlowInput);
-  const visibleGrowth = revenueGrowth.slice(0, years);
   const sharesOutstanding = numericValue(sharesOutstandingInput);
   const netCash = numericValue(netCashInput);
   const currentPrice = numericValue(priceInput);
@@ -80,10 +78,6 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
     ["Free cash flow", isEditingCurrentValues ? freeCashFlowInput : formatLargeNumbers(freeCashFlowInput)],
     ["FCF margin", isEditingCurrentValues ? currentFcfMarginInput : `${numericValue(currentFcfMarginInput)?.toFixed(2) ?? "N/A"}%`],
   ], [averageRevenueGrowth, currentFcfMarginInput, freeCashFlowInput, isEditingCurrentValues, netCashInput, priceInput, profile.currency, revenueInput, sharesOutstandingInput]);
-
-  function updateGrowth(index: number, value: string) {
-    setRevenueGrowth((current) => current.map((growth, growthIndex) => growthIndex === index ? value : growth));
-  }
 
   async function calculateDcf() {
     if (!isReady || revenue === null || sharesOutstanding === null || netCash === null) return;
@@ -104,7 +98,7 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
           expectedShareDilution: numericValue(sharesGrowth) ?? 0,
           yearsToProject: years,
           fcfMarginPrediction: numericValue(fcfMarginPrediction) ?? 0,
-          expectedRevenueGrowthPerYear: visibleGrowth.map((growth) => numericValue(growth) ?? 0),
+          expectedRevenueGrowthRate: numericValue(revenueGrowthRate) ?? 0,
           discountRate: numericValue(discountRate) ?? 0,
           terminalGrowthRate: numericValue(terminalGrowthRate) ?? 0,
         }),
@@ -194,13 +188,12 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
               <input className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="fcf-margin" min="-100" onChange={(event) => setFcfMarginPrediction(event.target.value)} step="0.1" type="number" value={fcfMarginPrediction} />
             </div>
 
-            <div className="flex items-end">
-              <button className="min-h-11 w-full rounded-lg border border-primary px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => setIsGrowthModalOpen(true)} type="button">
-                Set revenue growth by year
-              </button>
+            <div>
+              <label className="text-sm font-medium text-foreground" htmlFor="revenue-growth-rate">Revenue growth rate (%)</label>
+              <input className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="revenue-growth-rate" onChange={(event) => setRevenueGrowthRate(event.target.value)} step="0.1" type="number" value={revenueGrowthRate} />
+              <p className="mt-1 text-xs text-muted-foreground">Expected yearly revenue growth applied to every projected year.</p>
             </div>
           </div>
-          <p className="mt-3 text-sm text-muted-foreground">{visibleGrowth.map((growth, index) => `Year ${index + 1}: ${growth || "0"}%`).join(" · ")}</p>
         </section>
 
         <button className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60" disabled={isCalculating} type="submit">
@@ -222,11 +215,12 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
               ["Current price", formatCurrency(String(result.currentPrice), profile.currency)],
               ["Projected share price", formatCurrency(String(result.projectedSharePrice), profile.currency)],
               ["Upside / downside", formatSignedPercentage(result.upsideDownsidePercentage)],
+              ["Price target CAGR", formatSignedPercentage(result.priceTargetCAGR)],
               ["Projected equity value", formatLargeNumbers(String(result.projectedEquityValue))],
             ].map(([label, value]) => (
               <div className="rounded-md bg-muted/50 p-4" key={label}>
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-                <p className={`mt-2 text-xl font-semibold ${label === "Upside / downside" ? resultTone(result.upsideDownsidePercentage) : "text-foreground"}`}>{value}</p>
+                <p className={`mt-2 text-xl font-semibold ${label === "Upside / downside" ? resultTone(result.upsideDownsidePercentage) : label === "Price target CAGR" ? resultTone(result.priceTargetCAGR) : "text-foreground"}`}>{value}</p>
               </div>
             ))}
           </div>
@@ -281,36 +275,6 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
             </details>
           ) : null}
         </section>
-      ) : null}
-
-      {isGrowthModalOpen ? (
-        <div aria-labelledby="revenue-growth-title" aria-modal="true" className="fixed inset-0 z-20 flex items-center justify-center overflow-y-auto bg-foreground/40 p-4 sm:p-5" role="dialog">
-          <div className="my-auto flex max-h-[calc(100svh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg sm:max-h-[calc(100svh-2.5rem)]">
-            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border p-6">
-              <div>
-                <h2 className="text-lg font-semibold text-foreground" id="revenue-growth-title">Revenue growth projection</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Set the expected growth for each projected year.</p>
-              </div>
-              <button aria-label="Close revenue growth dialog" className="min-h-11 min-w-11 rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setIsGrowthModalOpen(false)} type="button">×</button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                {Array.from({ length: years }, (_, index) => index + 1).map((year) => (
-                  <div key={year}>
-                    <label className="text-sm font-medium text-foreground" htmlFor={`revenue-growth-${year}`}>Year {year}</label>
-                    <div className="mt-2 flex items-center gap-2">
-                      <input className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id={`revenue-growth-${year}`} onChange={(event) => updateGrowth(year - 1, event.target.value)} step="0.1" type="number" value={revenueGrowth[year - 1]} />
-                      <span className="text-sm text-muted-foreground">%</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="flex shrink-0 justify-end border-t border-border p-6">
-              <button className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setIsGrowthModalOpen(false)} type="button">Save projections</button>
-            </div>
-          </div>
-        </div>
       ) : null}
     </form>
   );

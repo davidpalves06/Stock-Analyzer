@@ -125,7 +125,7 @@ func TestAuthenticationHandlerEndpoints(t *testing.T) {
 		{name: "register", method: http.MethodPost, path: "/auth/register", body: `{"email":"a@b.com","username":"alice123","password":"Secret1"}`, wantStatus: http.StatusCreated},
 		{name: "login", method: http.MethodPost, path: "/auth/login", body: `{"identifier":"alice","password":"Secret1"}`, wantStatus: http.StatusOK},
 		{name: "login email", method: http.MethodPost, path: "/auth/login", body: `{"identifier":"alice@example.com","password":"Secret1"}`, wantStatus: http.StatusOK},
-		{name: "logout", method: http.MethodPost, path: "/auth/logout", wantStatus: http.StatusOK},
+		{name: "logout", method: http.MethodPost, path: "/auth/logout", wantStatus: http.StatusNoContent},
 		{name: "profile", method: http.MethodGet, path: "/profile/alice", wantStatus: http.StatusOK},
 	}
 	for _, test := range tests {
@@ -232,8 +232,8 @@ func TestLogoutHandlerExpiresSessionCookies(t *testing.T) {
 	request.AddCookie(&http.Cookie{Name: "refresh_token", Value: "signed-refresh"})
 	handler.Routes().ServeHTTP(recording, request)
 
-	if recording.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", recording.Code, http.StatusOK)
+	if recording.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d", recording.Code, http.StatusNoContent)
 	}
 	cookies := recording.Result().Cookies()
 	if len(cookies) != 2 {

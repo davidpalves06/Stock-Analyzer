@@ -30,7 +30,7 @@ func TestNewHTTPHandlerComposesDomainHandlers(t *testing.T) {
 	if recording.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", recording.Code, http.StatusBadRequest)
 	}
-	if recording.Header().Get("Access-Control-Allow-Origin") != "*" {
+	if recording.Header().Get("Access-Control-Allow-Origin") != "http://localhost:5173" {
 		t.Fatal("expected CORS middleware to be installed")
 	}
 }

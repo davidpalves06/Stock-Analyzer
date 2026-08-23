@@ -18,10 +18,14 @@ export type DCFResponse = {
   projectedSharesOutstanding: number;
   projectedEquityValue: number;
   projectedSharePrice: number;
+  finalFuturePriceTarget: number;
+  priceTargetCAGR: number;
   upsideDownsidePercentage: number;
   presentValueOfForecast: number;
   terminalValue: number;
   presentValueOfTerminal: number;
+  futureValueOfForecast: number;
+  futureEquityValue: number;
   projections: DCFProjection[];
 };
 
