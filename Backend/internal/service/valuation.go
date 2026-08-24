@@ -51,6 +51,124 @@ type DCFProjection struct {
 	FutureValueOfCashFlow  float64 `json:"futureValueOfCashFlow"`
 }
 
+// DDMRequest contains the assumptions for a single-stage Dividend Discount Model.
+type DDMRequest struct {
+	Price              float64 `json:"price"`
+	DividendPerShare   float64 `json:"dividendPerShare"`
+	DividendGrowthRate float64 `json:"dividendGrowthRate"`
+	DiscountRate       float64 `json:"discountRate"`
+}
+
+// DDMResponse contains the DDM fair value.
+type DDMResponse struct {
+	CurrentPrice             float64 `json:"currentPrice"`
+	ProjectedDividend        float64 `json:"projectedDividend"`
+	FairValuePerShare        float64 `json:"fairValuePerShare"`
+	UpsideDownsidePercentage float64 `json:"upsideDownsidePercentage"`
+}
+
+// DNIRequest contains the assumptions for a Discounted Net Income model.
+// It mirrors DCF but projects net income instead of free cash flow.
+type DNIRequest struct {
+	Price                     float64 `json:"price"`
+	SharesOutstanding         float64 `json:"sharesOutstanding"`
+	Revenue                   float64 `json:"revenue"`
+	NetCash                   float64 `json:"netCash"`
+	ExpectedShareDilution     float64 `json:"expectedShareDilution"`
+	YearsToProject            int     `json:"yearsToProject"`
+	ExpectedNetMargin         float64 `json:"expectedNetMargin"`
+	ExpectedRevenueGrowthRate float64 `json:"expectedRevenueGrowthRate"`
+	DiscountRate              float64 `json:"discountRate"`
+	TerminalGrowthRate        float64 `json:"terminalGrowthRate"`
+}
+
+// DNIResponse contains the projected values for DNI.
+type DNIResponse struct {
+	CurrentPrice               float64         `json:"currentPrice"`
+	ProjectedRevenue           float64         `json:"projectedRevenue"`
+	ProjectedNetIncome         float64         `json:"projectedNetIncome"`
+	ProjectedSharesOutstanding float64         `json:"projectedSharesOutstanding"`
+	ProjectedEquityValue       float64         `json:"projectedEquityValue"`
+	ProjectedSharePrice        float64         `json:"projectedSharePrice"`
+	FinalFuturePriceTarget     float64         `json:"finalFuturePriceTarget"`
+	PriceTargetCAGR            float64         `json:"priceTargetCAGR"`
+	UpsideDownsidePercentage   float64         `json:"upsideDownsidePercentage"`
+	PresentValueOfForecast     float64         `json:"presentValueOfForecast"`
+	TerminalValue              float64         `json:"terminalValue"`
+	PresentValueOfTerminal     float64         `json:"presentValueOfTerminal"`
+	FutureValueOfForecast      float64         `json:"futureValueOfForecast"`
+	FutureEquityValue          float64         `json:"futureEquityValue"`
+	Projections                []DNIProjection `json:"projections"`
+}
+
+// DNIProjection contains the intermediate values for one projected year.
+type DNIProjection struct {
+	Year                   int     `json:"year"`
+	Revenue                float64 `json:"revenue"`
+	NetIncome              float64 `json:"netIncome"`
+	SharesOutstanding      float64 `json:"sharesOutstanding"`
+	PresentValueOfCashFlow float64 `json:"presentValueOfCashFlow"`
+	FutureValueOfCashFlow  float64 `json:"futureValueOfCashFlow"`
+}
+
+// MeanPsRequest contains the assumptions for a mean Price-to-Sales valuation.
+// It is an undiscounted exit-multiple model.
+type MeanPsRequest struct {
+	Price                     float64 `json:"price"`
+	SharesOutstanding         float64 `json:"sharesOutstanding"`
+	Revenue                   float64 `json:"revenue"`
+	ExpectedRevenueGrowthRate float64 `json:"expectedRevenueGrowthRate"`
+	YearsToProject            int     `json:"yearsToProject"`
+	ExpectedShareDilution     float64 `json:"expectedShareDilution"`
+	ExpectedPsMultiple        float64 `json:"expectedPsMultiple"`
+}
+
+// MeanPsResponse contains the exit-multiple valuation based on P/S.
+type MeanPsResponse struct {
+	CurrentPrice             float64 `json:"currentPrice"`
+	FutureRevenue            float64 `json:"futureRevenue"`
+	FutureSharesOutstanding  float64 `json:"futureSharesOutstanding"`
+	FutureEquityValue        float64 `json:"futureEquityValue"`
+	FuturePriceTarget        float64 `json:"futurePriceTarget"`
+	UpsideDownsidePercentage float64 `json:"upsideDownsidePercentage"`
+	PriceTargetCAGR          float64 `json:"priceTargetCAGR"`
+}
+
+// MeanPeRequest contains the assumptions for a mean Price-to-Earnings valuation.
+type MeanPeRequest struct {
+	Price                 float64 `json:"price"`
+	EPS                   float64 `json:"eps"`
+	ExpectedEpsGrowthRate float64 `json:"expectedEpsGrowthRate"`
+	YearsToProject        int     `json:"yearsToProject"`
+	ExpectedPeMultiple    float64 `json:"expectedPeMultiple"`
+}
+
+// MeanPeResponse contains the exit-multiple valuation based on P/E.
+type MeanPeResponse struct {
+	CurrentPrice             float64 `json:"currentPrice"`
+	CurrentEPS               float64 `json:"currentEPS"`
+	FutureEPS                float64 `json:"futureEPS"`
+	FuturePriceTarget        float64 `json:"futurePriceTarget"`
+	UpsideDownsidePercentage float64 `json:"upsideDownsidePercentage"`
+	PriceTargetCAGR          float64 `json:"priceTargetCAGR"`
+}
+
+// GrahamRequest contains the inputs for the Graham Number.
+type GrahamRequest struct {
+	Price             float64 `json:"price"`
+	EPS               float64 `json:"eps"`
+	BookValuePerShare float64 `json:"bookValuePerShare"`
+}
+
+// GrahamResponse contains the Graham Number valuation.
+type GrahamResponse struct {
+	CurrentPrice             float64 `json:"currentPrice"`
+	EPS                      float64 `json:"eps"`
+	BookValuePerShare        float64 `json:"bookValuePerShare"`
+	GrahamNumber             float64 `json:"grahamNumber"`
+	UpsideDownsidePercentage float64 `json:"upsideDownsidePercentage"`
+}
+
 // ValuationService calculates valuation models.
 type ValuationService struct{}
 
@@ -146,6 +264,234 @@ func (service *ValuationService) CalculateDCF(request DCFRequest) (DCFResponse, 
 		if finalFuturePriceTarget > 0 {
 			response.PriceTargetCAGR = (math.Pow(finalFuturePriceTarget/request.Price, 1/float64(request.YearsToProject)) - 1) * 100
 		}
+	}
+	return response, nil
+}
+
+// CalculateDDM values a stock using the single-stage Gordon Growth DDM.
+func (service *ValuationService) CalculateDDM(request DDMRequest) (DDMResponse, error) {
+	if request.Price < 0 {
+		return DDMResponse{}, fmt.Errorf("price must not be negative")
+	}
+	if request.DividendPerShare < 0 {
+		return DDMResponse{}, fmt.Errorf("dividendPerShare must not be negative")
+	}
+	if request.DividendGrowthRate <= -100 {
+		return DDMResponse{}, fmt.Errorf("dividendGrowthRate must be greater than -100")
+	}
+	if request.DiscountRate <= -100 {
+		return DDMResponse{}, fmt.Errorf("discountRate must be greater than -100")
+	}
+	if request.DiscountRate <= request.DividendGrowthRate {
+		return DDMResponse{}, fmt.Errorf("discountRate must be greater than dividendGrowthRate")
+	}
+
+	dividendGrowthRate := request.DividendGrowthRate / 100
+	discountRate := request.DiscountRate / 100
+	projectedDividend := request.DividendPerShare * (1 + dividendGrowthRate)
+	fairValuePerShare := projectedDividend / (discountRate - dividendGrowthRate)
+
+	response := DDMResponse{
+		CurrentPrice:      request.Price,
+		ProjectedDividend: projectedDividend,
+		FairValuePerShare: fairValuePerShare,
+	}
+	if request.Price > 0 {
+		response.UpsideDownsidePercentage = (fairValuePerShare/request.Price - 1) * 100
+	}
+	return response, nil
+}
+
+// CalculateDNI projects net income like DCF but using net margin.
+func (service *ValuationService) CalculateDNI(request DNIRequest) (DNIResponse, error) {
+	if request.Price < 0 {
+		return DNIResponse{}, fmt.Errorf("price must not be negative")
+	}
+	if request.SharesOutstanding <= 0 {
+		return DNIResponse{}, fmt.Errorf("sharesOutstanding must be positive")
+	}
+	if request.Revenue < 0 {
+		return DNIResponse{}, fmt.Errorf("revenue must not be negative")
+	}
+	if request.YearsToProject <= 0 {
+		return DNIResponse{}, fmt.Errorf("yearsToProject must be positive")
+	}
+	if request.ExpectedNetMargin < 0 {
+		return DNIResponse{}, fmt.Errorf("expectedNetMargin must not be negative")
+	}
+	if request.ExpectedRevenueGrowthRate <= -100 {
+		return DNIResponse{}, fmt.Errorf("expectedRevenueGrowthRate must be greater than -100")
+	}
+	if request.ExpectedShareDilution <= -100 {
+		return DNIResponse{}, fmt.Errorf("expectedShareDilution must be greater than -100")
+	}
+	if request.DiscountRate <= -100 {
+		return DNIResponse{}, fmt.Errorf("discountRate must be greater than -100")
+	}
+	if request.TerminalGrowthRate <= -100 {
+		return DNIResponse{}, fmt.Errorf("terminalGrowthRate must be greater than -100")
+	}
+	if request.DiscountRate <= request.TerminalGrowthRate {
+		return DNIResponse{}, fmt.Errorf("discountRate must be greater than terminalGrowthRate")
+	}
+
+	discountRate := request.DiscountRate / 100
+	terminalGrowthRate := request.TerminalGrowthRate / 100
+	revenue := request.Revenue
+	shares := request.SharesOutstanding
+	presentValueOfForecast := 0.0
+	futureValueOfForecast := 0.0
+	projectedNetIncome := 0.0
+	projections := make([]DNIProjection, 0, request.YearsToProject)
+	for year := 0; year < request.YearsToProject; year++ {
+		revenue *= 1 + request.ExpectedRevenueGrowthRate/100
+		projectedNetIncome = revenue * request.ExpectedNetMargin / 100
+		shares *= 1 + request.ExpectedShareDilution/100
+		presentValueOfCashFlow := projectedNetIncome / math.Pow(1+discountRate, float64(year+1))
+		futureValueOfCashFlow := projectedNetIncome * math.Pow(1+discountRate, float64(request.YearsToProject-year-1))
+		presentValueOfForecast += presentValueOfCashFlow
+		futureValueOfForecast += futureValueOfCashFlow
+		projections = append(projections, DNIProjection{
+			Year:                   year + 1,
+			Revenue:                revenue,
+			NetIncome:              projectedNetIncome,
+			SharesOutstanding:      shares,
+			PresentValueOfCashFlow: presentValueOfCashFlow,
+			FutureValueOfCashFlow:  futureValueOfCashFlow,
+		})
+	}
+
+	terminalValue := projectedNetIncome * (1 + terminalGrowthRate) / (discountRate - terminalGrowthRate)
+	presentValueOfTerminal := terminalValue / math.Pow(1+discountRate, float64(request.YearsToProject))
+	projectedEquityValue := presentValueOfForecast + presentValueOfTerminal + request.NetCash
+	projectedSharePrice := projectedEquityValue / shares
+	futureEquityValue := terminalValue + request.NetCash*math.Pow(1+discountRate, float64(request.YearsToProject)) + futureValueOfForecast
+	finalFuturePriceTarget := futureEquityValue / shares
+
+	response := DNIResponse{
+		CurrentPrice:               request.Price,
+		ProjectedRevenue:           revenue,
+		ProjectedNetIncome:         projectedNetIncome,
+		ProjectedSharesOutstanding: shares,
+		ProjectedEquityValue:       projectedEquityValue,
+		ProjectedSharePrice:        projectedSharePrice,
+		FinalFuturePriceTarget:     finalFuturePriceTarget,
+		PresentValueOfForecast:     presentValueOfForecast,
+		TerminalValue:              terminalValue,
+		PresentValueOfTerminal:     presentValueOfTerminal,
+		FutureValueOfForecast:      futureValueOfForecast,
+		FutureEquityValue:          futureEquityValue,
+		Projections:                projections,
+	}
+	if request.Price > 0 {
+		response.UpsideDownsidePercentage = (projectedSharePrice/request.Price - 1) * 100
+		if finalFuturePriceTarget > 0 {
+			response.PriceTargetCAGR = (math.Pow(finalFuturePriceTarget/request.Price, 1/float64(request.YearsToProject)) - 1) * 100
+		}
+	}
+	return response, nil
+}
+
+// CalculateMeanPs values a stock using an undiscounted exit-multiple on sales.
+func (service *ValuationService) CalculateMeanPs(request MeanPsRequest) (MeanPsResponse, error) {
+	if request.Price < 0 {
+		return MeanPsResponse{}, fmt.Errorf("price must not be negative")
+	}
+	if request.SharesOutstanding <= 0 {
+		return MeanPsResponse{}, fmt.Errorf("sharesOutstanding must be positive")
+	}
+	if request.Revenue < 0 {
+		return MeanPsResponse{}, fmt.Errorf("revenue must not be negative")
+	}
+	if request.ExpectedRevenueGrowthRate <= -100 {
+		return MeanPsResponse{}, fmt.Errorf("expectedRevenueGrowthRate must be greater than -100")
+	}
+	if request.YearsToProject <= 0 {
+		return MeanPsResponse{}, fmt.Errorf("yearsToProject must be positive")
+	}
+	if request.ExpectedShareDilution <= -100 {
+		return MeanPsResponse{}, fmt.Errorf("expectedShareDilution must be greater than -100")
+	}
+	if request.ExpectedPsMultiple <= 0 {
+		return MeanPsResponse{}, fmt.Errorf("expectedPsMultiple must be positive")
+	}
+
+	futureRevenue := request.Revenue * math.Pow(1+request.ExpectedRevenueGrowthRate/100, float64(request.YearsToProject))
+	futureSharesOutstanding := request.SharesOutstanding * math.Pow(1+request.ExpectedShareDilution/100, float64(request.YearsToProject))
+	futureEquityValue := futureRevenue * request.ExpectedPsMultiple
+	futurePriceTarget := futureEquityValue / futureSharesOutstanding
+
+	response := MeanPsResponse{
+		CurrentPrice:            request.Price,
+		FutureRevenue:           futureRevenue,
+		FutureSharesOutstanding: futureSharesOutstanding,
+		FutureEquityValue:       futureEquityValue,
+		FuturePriceTarget:       futurePriceTarget,
+	}
+	if request.Price > 0 {
+		response.UpsideDownsidePercentage = (futurePriceTarget/request.Price - 1) * 100
+		if futurePriceTarget > 0 {
+			response.PriceTargetCAGR = (math.Pow(futurePriceTarget/request.Price, 1/float64(request.YearsToProject)) - 1) * 100
+		}
+	}
+	return response, nil
+}
+
+// CalculateMeanPe values a stock using an undiscounted exit-multiple on earnings.
+func (service *ValuationService) CalculateMeanPe(request MeanPeRequest) (MeanPeResponse, error) {
+	if request.Price < 0 {
+		return MeanPeResponse{}, fmt.Errorf("price must not be negative")
+	}
+	if request.YearsToProject <= 0 {
+		return MeanPeResponse{}, fmt.Errorf("yearsToProject must be positive")
+	}
+	if request.ExpectedEpsGrowthRate <= -100 {
+		return MeanPeResponse{}, fmt.Errorf("expectedEpsGrowthRate must be greater than -100")
+	}
+	if request.ExpectedPeMultiple <= 0 {
+		return MeanPeResponse{}, fmt.Errorf("expectedPeMultiple must be positive")
+	}
+
+	futureEPS := request.EPS * math.Pow(1+request.ExpectedEpsGrowthRate/100, float64(request.YearsToProject))
+	futurePriceTarget := futureEPS * request.ExpectedPeMultiple
+
+	response := MeanPeResponse{
+		CurrentPrice:      request.Price,
+		CurrentEPS:        request.EPS,
+		FutureEPS:         futureEPS,
+		FuturePriceTarget: futurePriceTarget,
+	}
+	if request.Price > 0 {
+		response.UpsideDownsidePercentage = (futurePriceTarget/request.Price - 1) * 100
+		if futurePriceTarget > 0 {
+			response.PriceTargetCAGR = (math.Pow(futurePriceTarget/request.Price, 1/float64(request.YearsToProject)) - 1) * 100
+		}
+	}
+	return response, nil
+}
+
+// CalculateGraham computes the Graham Number: sqrt(22.5 * EPS * BookValuePerShare).
+func (service *ValuationService) CalculateGraham(request GrahamRequest) (GrahamResponse, error) {
+	if request.Price < 0 {
+		return GrahamResponse{}, fmt.Errorf("price must not be negative")
+	}
+	if request.EPS <= 0 {
+		return GrahamResponse{}, fmt.Errorf("eps must be positive")
+	}
+	if request.BookValuePerShare <= 0 {
+		return GrahamResponse{}, fmt.Errorf("bookValuePerShare must be positive")
+	}
+
+	grahamNumber := math.Sqrt(22.5 * request.EPS * request.BookValuePerShare)
+
+	response := GrahamResponse{
+		CurrentPrice:      request.Price,
+		EPS:               request.EPS,
+		BookValuePerShare: request.BookValuePerShare,
+		GrahamNumber:      grahamNumber,
+	}
+	if request.Price > 0 {
+		response.UpsideDownsidePercentage = (grahamNumber/request.Price - 1) * 100
 	}
 	return response, nil
 }

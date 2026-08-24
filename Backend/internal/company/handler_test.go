@@ -30,15 +30,21 @@ func TestCompanyHandlerRoutesAndValidation(t *testing.T) {
 		body string
 	}{
 		{name: "DCF", path: "/valuation-models/dcf", body: `{`},
+		{name: "DDM", path: "/valuation-models/ddm", body: `{`},
+		{name: "DNI", path: "/valuation-models/dni", body: `{`},
+		{name: "mean-ps", path: "/valuation-models/mean-ps", body: `{`},
+		{name: "mean-pe", path: "/valuation-models/mean-pe", body: `{`},
+		{name: "graham", path: "/valuation-models/graham", body: `{`},
 		{name: "tradable limit", path: "/tradable-companies?maxResults=invalid"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			recording := httptest.NewRecorder()
-			request := httptest.NewRequest(http.MethodGet, test.path, bytes.NewBufferString(test.body))
-			if test.name == "DCF" {
-				request.Method = http.MethodPost
+			method := http.MethodGet
+			if test.body != "" {
+				method = http.MethodPost
 			}
+			request := httptest.NewRequest(method, test.path, bytes.NewBufferString(test.body))
 			handler.Routes().ServeHTTP(recording, request)
 			if recording.Code != http.StatusBadRequest {
 				t.Fatalf("status = %d, want bad request", recording.Code)

@@ -9,6 +9,7 @@ export type DCFProjection = {
   freeCashFlow: number;
   sharesOutstanding: number;
   presentValueOfCashFlow: number;
+  futureValueOfCashFlow: number;
 };
 
 export type DCFResponse = {
@@ -27,6 +28,67 @@ export type DCFResponse = {
   futureValueOfForecast: number;
   futureEquityValue: number;
   projections: DCFProjection[];
+};
+
+export type DDMResponse = {
+  currentPrice: number;
+  projectedDividend: number;
+  fairValuePerShare: number;
+  upsideDownsidePercentage: number;
+};
+
+export type DNIProjection = {
+  year: number;
+  revenue: number;
+  netIncome: number;
+  sharesOutstanding: number;
+  presentValueOfCashFlow: number;
+  futureValueOfCashFlow: number;
+};
+
+export type DNIResponse = {
+  currentPrice: number;
+  projectedRevenue: number;
+  projectedNetIncome: number;
+  projectedSharesOutstanding: number;
+  projectedEquityValue: number;
+  projectedSharePrice: number;
+  finalFuturePriceTarget: number;
+  priceTargetCAGR: number;
+  upsideDownsidePercentage: number;
+  presentValueOfForecast: number;
+  terminalValue: number;
+  presentValueOfTerminal: number;
+  futureValueOfForecast: number;
+  futureEquityValue: number;
+  projections: DNIProjection[];
+};
+
+export type MeanPsResponse = {
+  currentPrice: number;
+  futureRevenue: number;
+  futureSharesOutstanding: number;
+  futureEquityValue: number;
+  futurePriceTarget: number;
+  upsideDownsidePercentage: number;
+  priceTargetCAGR: number;
+};
+
+export type MeanPeResponse = {
+  currentPrice: number;
+  currentEPS: number;
+  futureEPS: number;
+  futurePriceTarget: number;
+  upsideDownsidePercentage: number;
+  priceTargetCAGR: number;
+};
+
+export type GrahamResponse = {
+  currentPrice: number;
+  eps: number;
+  bookValuePerShare: number;
+  grahamNumber: number;
+  upsideDownsidePercentage: number;
 };
 
 export type CompanyFinancials = {
