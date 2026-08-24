@@ -36,6 +36,8 @@ func (handler *Handler) Routes() http.Handler {
 	mux.HandleFunc("POST /valuation-models/dni", handler.DNIHandler)
 	mux.HandleFunc("POST /valuation-models/mean-ps", handler.MeanPsHandler)
 	mux.HandleFunc("POST /valuation-models/mean-pe", handler.MeanPeHandler)
+	mux.HandleFunc("POST /valuation-models/mean-pb", handler.MeanPbHandler)
+	mux.HandleFunc("POST /valuation-models/residual-income", handler.ResidualIncomeHandler)
 	mux.HandleFunc("POST /valuation-models/graham", handler.GrahamHandler)
 	return mux
 }
@@ -103,6 +105,34 @@ func (handler *Handler) MeanPeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response, err := handler.valuationService.CalculateMeanPe(request)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, response)
+}
+
+func (handler *Handler) MeanPbHandler(w http.ResponseWriter, r *http.Request) {
+	var request service.MeanPbRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "invalid mean P/B request payload", http.StatusBadRequest)
+		return
+	}
+	response, err := handler.valuationService.CalculateMeanPb(request)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, response)
+}
+
+func (handler *Handler) ResidualIncomeHandler(w http.ResponseWriter, r *http.Request) {
+	var request service.ResidualIncomeRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "invalid residual income request payload", http.StatusBadRequest)
+		return
+	}
+	response, err := handler.valuationService.CalculateResidualIncome(request)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return

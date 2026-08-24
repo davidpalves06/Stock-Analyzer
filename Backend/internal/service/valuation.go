@@ -169,6 +169,60 @@ type GrahamResponse struct {
 	UpsideDownsidePercentage float64 `json:"upsideDownsidePercentage"`
 }
 
+// MeanPbRequest contains the assumptions for a mean Price-to-Book valuation.
+type MeanPbRequest struct {
+	Price                  float64 `json:"price"`
+	BookValuePerShare      float64 `json:"bookValuePerShare"`
+	ExpectedBookGrowthRate float64 `json:"expectedBookGrowthRate"`
+	YearsToProject         int     `json:"yearsToProject"`
+	ExpectedPbMultiple     float64 `json:"expectedPbMultiple"`
+}
+
+// MeanPbResponse contains the exit-multiple valuation based on P/B.
+type MeanPbResponse struct {
+	CurrentPrice             float64 `json:"currentPrice"`
+	CurrentBookValuePerShare float64 `json:"currentBookValuePerShare"`
+	FutureBookValuePerShare  float64 `json:"futureBookValuePerShare"`
+	FuturePriceTarget        float64 `json:"futurePriceTarget"`
+	UpsideDownsidePercentage float64 `json:"upsideDownsidePercentage"`
+	PriceTargetCAGR          float64 `json:"priceTargetCAGR"`
+}
+
+// ResidualIncomeRequest contains the assumptions for a Residual Income model.
+type ResidualIncomeRequest struct {
+	Price               float64 `json:"price"`
+	BookValuePerShare   float64 `json:"bookValuePerShare"`
+	ReturnOnEquity      float64 `json:"returnOnEquity"`
+	DividendPayoutRatio float64 `json:"dividendPayoutRatio"`
+	CostOfEquity        float64 `json:"costOfEquity"`
+	YearsToProject      int     `json:"yearsToProject"`
+	TerminalGrowthRate  float64 `json:"terminalGrowthRate"`
+}
+
+// ResidualIncomeResponse contains the RIM valuation.
+type ResidualIncomeResponse struct {
+	CurrentPrice             float64                    `json:"currentPrice"`
+	CurrentBookValuePerShare float64                    `json:"currentBookValuePerShare"`
+	IntrinsicValue           float64                    `json:"intrinsicValue"`
+	FutureBookValuePerShare  float64                    `json:"futureBookValuePerShare"`
+	TerminalValue            float64                    `json:"terminalValue"`
+	PresentValueOfResiduals  float64                    `json:"presentValueOfResiduals"`
+	PresentValueOfTerminal   float64                    `json:"presentValueOfTerminal"`
+	FuturePriceTarget        float64                    `json:"futurePriceTarget"`
+	UpsideDownsidePercentage float64                    `json:"upsideDownsidePercentage"`
+	PriceTargetCAGR          float64                    `json:"priceTargetCAGR"`
+	Projections              []ResidualIncomeProjection `json:"projections"`
+}
+
+// ResidualIncomeProjection contains per-year RIM values.
+type ResidualIncomeProjection struct {
+	Year                   int     `json:"year"`
+	BookValuePerShare      float64 `json:"bookValuePerShare"`
+	EPS                    float64 `json:"eps"`
+	ResidualIncome         float64 `json:"residualIncome"`
+	PresentValueOfResidual float64 `json:"presentValueOfResidual"`
+}
+
 // ValuationService calculates valuation models.
 type ValuationService struct{}
 
@@ -492,6 +546,120 @@ func (service *ValuationService) CalculateGraham(request GrahamRequest) (GrahamR
 	}
 	if request.Price > 0 {
 		response.UpsideDownsidePercentage = (grahamNumber/request.Price - 1) * 100
+	}
+	return response, nil
+}
+
+// CalculateMeanPb values a stock using an undiscounted exit-multiple on book value.
+func (service *ValuationService) CalculateMeanPb(request MeanPbRequest) (MeanPbResponse, error) {
+	if request.Price < 0 {
+		return MeanPbResponse{}, fmt.Errorf("price must not be negative")
+	}
+	if request.BookValuePerShare <= 0 {
+		return MeanPbResponse{}, fmt.Errorf("bookValuePerShare must be positive")
+	}
+	if request.ExpectedBookGrowthRate <= -100 {
+		return MeanPbResponse{}, fmt.Errorf("expectedBookGrowthRate must be greater than -100")
+	}
+	if request.YearsToProject <= 0 {
+		return MeanPbResponse{}, fmt.Errorf("yearsToProject must be positive")
+	}
+	if request.ExpectedPbMultiple <= 0 {
+		return MeanPbResponse{}, fmt.Errorf("expectedPbMultiple must be positive")
+	}
+
+	futureBookValuePerShare := request.BookValuePerShare * math.Pow(1+request.ExpectedBookGrowthRate/100, float64(request.YearsToProject))
+	futurePriceTarget := futureBookValuePerShare * request.ExpectedPbMultiple
+
+	response := MeanPbResponse{
+		CurrentPrice:             request.Price,
+		CurrentBookValuePerShare: request.BookValuePerShare,
+		FutureBookValuePerShare:  futureBookValuePerShare,
+		FuturePriceTarget:        futurePriceTarget,
+	}
+	if request.Price > 0 {
+		response.UpsideDownsidePercentage = (futurePriceTarget/request.Price - 1) * 100
+		if futurePriceTarget > 0 {
+			response.PriceTargetCAGR = (math.Pow(futurePriceTarget/request.Price, 1/float64(request.YearsToProject)) - 1) * 100
+		}
+	}
+	return response, nil
+}
+
+// CalculateResidualIncome values a stock using the Residual Income Model.
+func (service *ValuationService) CalculateResidualIncome(request ResidualIncomeRequest) (ResidualIncomeResponse, error) {
+	if request.Price < 0 {
+		return ResidualIncomeResponse{}, fmt.Errorf("price must not be negative")
+	}
+	if request.BookValuePerShare <= 0 {
+		return ResidualIncomeResponse{}, fmt.Errorf("bookValuePerShare must be positive")
+	}
+	if request.ReturnOnEquity <= -100 {
+		return ResidualIncomeResponse{}, fmt.Errorf("returnOnEquity must be greater than -100")
+	}
+	if request.DividendPayoutRatio < 0 || request.DividendPayoutRatio > 100 {
+		return ResidualIncomeResponse{}, fmt.Errorf("dividendPayoutRatio must be between 0 and 100")
+	}
+	if request.CostOfEquity <= -100 {
+		return ResidualIncomeResponse{}, fmt.Errorf("costOfEquity must be greater than -100")
+	}
+	if request.TerminalGrowthRate <= -100 {
+		return ResidualIncomeResponse{}, fmt.Errorf("terminalGrowthRate must be greater than -100")
+	}
+	if request.YearsToProject <= 0 {
+		return ResidualIncomeResponse{}, fmt.Errorf("yearsToProject must be positive")
+	}
+	if request.CostOfEquity <= request.TerminalGrowthRate {
+		return ResidualIncomeResponse{}, fmt.Errorf("costOfEquity must be greater than terminalGrowthRate")
+	}
+
+	ke := request.CostOfEquity / 100
+	roe := request.ReturnOnEquity / 100
+	payout := request.DividendPayoutRatio / 100
+	g := request.TerminalGrowthRate / 100
+
+	bvps := request.BookValuePerShare
+	presentValueOfResiduals := 0.0
+	var lastResidual float64
+	projections := make([]ResidualIncomeProjection, 0, request.YearsToProject)
+	for year := 1; year <= request.YearsToProject; year++ {
+		eps := bvps * roe
+		residual := (roe - ke) * bvps
+		pvResidual := residual / math.Pow(1+ke, float64(year))
+		presentValueOfResiduals += pvResidual
+		projections = append(projections, ResidualIncomeProjection{
+			Year:                   year,
+			BookValuePerShare:      bvps,
+			EPS:                    eps,
+			ResidualIncome:         residual,
+			PresentValueOfResidual: pvResidual,
+		})
+		lastResidual = residual
+		// Retained earnings increase book value.
+		bvps = bvps + eps*(1-payout)
+	}
+
+	terminalValue := lastResidual * (1 + g) / (ke - g)
+	presentValueOfTerminal := terminalValue / math.Pow(1+ke, float64(request.YearsToProject))
+	intrinsicValue := request.BookValuePerShare + presentValueOfResiduals + presentValueOfTerminal
+	futurePriceTarget := bvps + terminalValue
+
+	response := ResidualIncomeResponse{
+		CurrentPrice:             request.Price,
+		CurrentBookValuePerShare: request.BookValuePerShare,
+		IntrinsicValue:           intrinsicValue,
+		FutureBookValuePerShare:  bvps,
+		TerminalValue:            terminalValue,
+		PresentValueOfResiduals:  presentValueOfResiduals,
+		PresentValueOfTerminal:   presentValueOfTerminal,
+		FuturePriceTarget:        futurePriceTarget,
+		Projections:              projections,
+	}
+	if request.Price > 0 {
+		response.UpsideDownsidePercentage = (intrinsicValue/request.Price - 1) * 100
+		if futurePriceTarget > 0 {
+			response.PriceTargetCAGR = (math.Pow(futurePriceTarget/request.Price, 1/float64(request.YearsToProject)) - 1) * 100
+		}
 	}
 	return response, nil
 }

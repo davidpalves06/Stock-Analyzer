@@ -5,8 +5,10 @@ import { DcfForm } from "@/components/features/DcfForm";
 import { DdmForm } from "@/components/features/valuation/DdmForm";
 import { DniForm } from "@/components/features/valuation/DniForm";
 import { GrahamForm } from "@/components/features/valuation/GrahamForm";
+import { MeanPbForm } from "@/components/features/valuation/MeanPbForm";
 import { MeanPeForm } from "@/components/features/valuation/MeanPeForm";
 import { MeanPsForm } from "@/components/features/valuation/MeanPsForm";
+import { ResidualIncomeForm } from "@/components/features/valuation/ResidualIncomeForm";
 import type { DetailedCompanyResponse } from "@/lib/company";
 
 const valuationModels = [
@@ -15,6 +17,8 @@ const valuationModels = [
   { value: "dni", label: "Discounted Net Income" },
   { value: "mean-ps", label: "Mean Price to Sales" },
   { value: "mean-pe", label: "Mean Price to Earnings" },
+  { value: "mean-pb", label: "Mean Price to Book" },
+  { value: "residual-income", label: "Residual Income" },
   { value: "graham", label: "Graham Number" },
 ] as const;
 
@@ -57,6 +61,8 @@ export function ValuationPage() {
             {model === "dni" ? <DniForm companyData={companyData} /> : null}
             {model === "mean-ps" ? <MeanPsForm companyData={companyData} /> : null}
             {model === "mean-pe" ? <MeanPeForm companyData={companyData} /> : null}
+            {model === "mean-pb" ? <MeanPbForm companyData={companyData} /> : null}
+            {model === "residual-income" ? <ResidualIncomeForm companyData={companyData} /> : null}
             {model === "graham" ? <GrahamForm companyData={companyData} /> : null}
           </div>
         ) : null}

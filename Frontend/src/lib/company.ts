@@ -91,6 +91,37 @@ export type GrahamResponse = {
   upsideDownsidePercentage: number;
 };
 
+export type MeanPbResponse = {
+  currentPrice: number;
+  currentBookValuePerShare: number;
+  futureBookValuePerShare: number;
+  futurePriceTarget: number;
+  upsideDownsidePercentage: number;
+  priceTargetCAGR: number;
+};
+
+export type ResidualIncomeProjection = {
+  year: number;
+  bookValuePerShare: number;
+  eps: number;
+  residualIncome: number;
+  presentValueOfResidual: number;
+};
+
+export type ResidualIncomeResponse = {
+  currentPrice: number;
+  currentBookValuePerShare: number;
+  intrinsicValue: number;
+  futureBookValuePerShare: number;
+  terminalValue: number;
+  presentValueOfResiduals: number;
+  presentValueOfTerminal: number;
+  futurePriceTarget: number;
+  upsideDownsidePercentage: number;
+  priceTargetCAGR: number;
+  projections: ResidualIncomeProjection[];
+};
+
 export type CompanyFinancials = {
   AssetType: string;
   AverageRevenueGrowthYoY: number;

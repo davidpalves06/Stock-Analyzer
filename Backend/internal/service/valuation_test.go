@@ -313,6 +313,102 @@ func TestCalculateGrahamRejectsNonPositiveInputs(t *testing.T) {
 	}
 }
 
+func TestCalculateMeanPb(t *testing.T) {
+	service := NewValuationService()
+	response, err := service.CalculateMeanPb(MeanPbRequest{
+		Price:                  15,
+		BookValuePerShare:      10,
+		ExpectedBookGrowthRate: 10,
+		YearsToProject:         2,
+		ExpectedPbMultiple:     1.5,
+	})
+	if err != nil {
+		t.Fatalf("CalculateMeanPb returned error: %v", err)
+	}
+	// futureBVPS = 10 * 1.21 = 12.1, price = 18.15
+	if !almostEqual(response.FutureBookValuePerShare, 12.1) {
+		t.Fatalf("FutureBookValuePerShare = %v, want 12.1", response.FutureBookValuePerShare)
+	}
+	if !almostEqual(response.FuturePriceTarget, 18.15) {
+		t.Fatalf("FuturePriceTarget = %v, want 18.15", response.FuturePriceTarget)
+	}
+	if !almostEqual(response.UpsideDownsidePercentage, 21) {
+		t.Fatalf("Upside = %v, want 21", response.UpsideDownsidePercentage)
+	}
+	wantCAGR := (math.Pow(18.15/15, 0.5) - 1) * 100
+	if !almostEqual(response.PriceTargetCAGR, wantCAGR) {
+		t.Fatalf("CAGR = %v, want %v", response.PriceTargetCAGR, wantCAGR)
+	}
+}
+
+func TestCalculateMeanPbRejectsInvalidInputs(t *testing.T) {
+	service := NewValuationService()
+	if _, err := service.CalculateMeanPb(MeanPbRequest{BookValuePerShare: 0, YearsToProject: 2, ExpectedPbMultiple: 1}); err == nil {
+		t.Fatal("expected bvps validation error")
+	}
+	if _, err := service.CalculateMeanPb(MeanPbRequest{BookValuePerShare: 10, YearsToProject: 2, ExpectedPbMultiple: 0}); err == nil {
+		t.Fatal("expected multiple validation error")
+	}
+	if _, err := service.CalculateMeanPb(MeanPbRequest{BookValuePerShare: 10, ExpectedBookGrowthRate: -100, YearsToProject: 2, ExpectedPbMultiple: 1}); err == nil {
+		t.Fatal("expected growth validation error")
+	}
+}
+
+func TestCalculateResidualIncome(t *testing.T) {
+	service := NewValuationService()
+	response, err := service.CalculateResidualIncome(ResidualIncomeRequest{
+		Price:               20,
+		BookValuePerShare:   10,
+		ReturnOnEquity:      15,
+		DividendPayoutRatio: 30,
+		CostOfEquity:        10,
+		YearsToProject:      2,
+		TerminalGrowthRate:  2,
+	})
+	if err != nil {
+		t.Fatalf("CalculateResidualIncome returned error: %v", err)
+	}
+	// Year 1: eps=1.5, residual=0.5, pv=0.4545, bvps=11.05
+	// Year 2: eps=1.6575, residual=0.5525, pv=0.4566, bvps=12.21025
+	// PV residuals=0.9111, lastResidual=0.5525, TV=0.5525*1.02/0.08=7.044375, PV TV=5.821797, intrinsic=16.7329
+	if !almostEqual(response.CurrentBookValuePerShare, 10) {
+		t.Fatalf("CurrentBookValuePerShare = %v, want 10", response.CurrentBookValuePerShare)
+	}
+	if len(response.Projections) != 2 {
+		t.Fatalf("got %d projections, want 2", len(response.Projections))
+	}
+	if !almostEqual(response.Projections[0].ResidualIncome, 0.5) {
+		t.Fatalf("projections[0].ResidualIncome = %v, want 0.5", response.Projections[0].ResidualIncome)
+	}
+	if !almostEqual(response.Projections[1].ResidualIncome, 0.5525) {
+		t.Fatalf("projections[1].ResidualIncome = %v, want 0.5525", response.Projections[1].ResidualIncome)
+	}
+	wantIntrinsic := 10 + 0.5/1.1 + 0.5525/1.21 + 7.044375/1.21
+	if !almostEqual(response.IntrinsicValue, wantIntrinsic) {
+		t.Fatalf("IntrinsicValue = %v, want %v", response.IntrinsicValue, wantIntrinsic)
+	}
+	wantFuturePrice := 12.21025 + 7.044375
+	if !almostEqual(response.FuturePriceTarget, wantFuturePrice) {
+		t.Fatalf("FuturePriceTarget = %v, want %v", response.FuturePriceTarget, wantFuturePrice)
+	}
+	if !almostEqual(response.FutureBookValuePerShare, 12.21025) {
+		t.Fatalf("FutureBookValuePerShare = %v, want 12.21025", response.FutureBookValuePerShare)
+	}
+}
+
+func TestCalculateResidualIncomeRejectsInvalidInputs(t *testing.T) {
+	service := NewValuationService()
+	if _, err := service.CalculateResidualIncome(ResidualIncomeRequest{BookValuePerShare: 0, ReturnOnEquity: 10, DividendPayoutRatio: 30, CostOfEquity: 10, YearsToProject: 2, TerminalGrowthRate: 2}); err == nil {
+		t.Fatal("expected bvps validation error")
+	}
+	if _, err := service.CalculateResidualIncome(ResidualIncomeRequest{BookValuePerShare: 10, ReturnOnEquity: 10, DividendPayoutRatio: 150, CostOfEquity: 10, YearsToProject: 2, TerminalGrowthRate: 2}); err == nil {
+		t.Fatal("expected payout validation error")
+	}
+	if _, err := service.CalculateResidualIncome(ResidualIncomeRequest{BookValuePerShare: 10, ReturnOnEquity: 10, DividendPayoutRatio: 30, CostOfEquity: 2, YearsToProject: 2, TerminalGrowthRate: 2}); err == nil {
+		t.Fatal("expected ke <= g error")
+	}
+}
+
 func almostEqual(left, right float64) bool {
 	return math.Abs(left-right) < 0.000001
 }
