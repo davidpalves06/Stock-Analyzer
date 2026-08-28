@@ -20,6 +20,14 @@ export function DniForm({ companyData }: { companyData: DetailedCompanyResponse 
     if (v !== null && Number.isFinite(v)) return String((v * 100).toFixed(2));
     return "10";
   })();
+  const defaultNetMarginVal = (() => {
+    const v = numericValue(financials.ProfitMargin);
+    return v !== null && Number.isFinite(v) ? v * 100 : 10;
+  })();
+  const defaultRevenueGrowthVal = (() => {
+    const v = numericValue(financials.AverageRevenueGrowthYoY);
+    return v !== null && Number.isFinite(v) ? v : 5;
+  })();
 
   const [isEditingCurrentValues, setIsEditingCurrentValues] = useState(false);
   const [priceInput, setPriceInput] = useState(String(profile.price));
@@ -31,9 +39,9 @@ export function DniForm({ companyData }: { companyData: DetailedCompanyResponse 
   const [discountRate, setDiscountRate] = useState("10");
   const [terminalGrowthRate, setTerminalGrowthRate] = useState("2.5");
   const [assumptions, setAssumptions] = useState<Record<Scenario, DniAssumption>>({
-    bear: { revenueGrowthRate: "2", netMargin: "6", sharesGrowth: "2" },
-    base: { revenueGrowthRate: "5", netMargin: defaultNetMargin, sharesGrowth: "0" },
-    bull: { revenueGrowthRate: "9", netMargin: "14", sharesGrowth: "-1" },
+    bear: { revenueGrowthRate: (defaultRevenueGrowthVal - 2).toFixed(2), netMargin: (defaultNetMarginVal - 2).toFixed(2), sharesGrowth: "0" },
+    base: { revenueGrowthRate: defaultRevenueGrowthVal.toFixed(2), netMargin: defaultNetMarginVal.toFixed(2), sharesGrowth: "0" },
+    bull: { revenueGrowthRate: (defaultRevenueGrowthVal + 2).toFixed(2), netMargin: (defaultNetMarginVal + 2).toFixed(2), sharesGrowth: "0" },
   });
 
   const revenue = numericValue(revenueInput);

@@ -23,11 +23,6 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
   const [years, setYears] = useState(5);
   const [discountRate, setDiscountRate] = useState("10");
   const [terminalGrowthRate, setTerminalGrowthRate] = useState("2.5");
-  const [assumptions, setAssumptions] = useState<Record<Scenario, DcfAssumption>>({
-    bear: { revenueGrowthRate: "2", fcfMargin: "6", sharesGrowth: "2" },
-    base: { revenueGrowthRate: "5", fcfMargin: "10", sharesGrowth: "0" },
-    bull: { revenueGrowthRate: "9", fcfMargin: "14", sharesGrowth: "-1" },
-  });
 
   const profile = companyData.profile;
   const financials = companyData.financials;
@@ -37,6 +32,18 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
   const netCash = numericValue(netCashInput);
   const currentPrice = numericValue(priceInput);
   const isReady = currentPrice !== null && revenue !== null && sharesOutstanding !== null && netCash !== null;
+
+  const defaultRevenueGrowthVal = averageRevenueGrowth !== null && Number.isFinite(averageRevenueGrowth) ? averageRevenueGrowth : 5;
+  const defaultFcfMarginVal = (() => {
+    const v = numericValue(financials.FCFMargin);
+    return v !== null && Number.isFinite(v) ? v : 10;
+  })();
+
+  const [assumptions, setAssumptions] = useState<Record<Scenario, DcfAssumption>>({
+    bear: { revenueGrowthRate: (defaultRevenueGrowthVal - 2).toFixed(2), fcfMargin: (defaultFcfMarginVal - 2).toFixed(2), sharesGrowth: "0" },
+    base: { revenueGrowthRate: defaultRevenueGrowthVal.toFixed(2), fcfMargin: defaultFcfMarginVal.toFixed(2), sharesGrowth: "0" },
+    bull: { revenueGrowthRate: (defaultRevenueGrowthVal + 2).toFixed(2), fcfMargin: (defaultFcfMarginVal + 2).toFixed(2), sharesGrowth: "0" },
+  });
 
   const lockedFields = useMemo(() => [
     ["Price", isEditingCurrentValues ? priceInput : formatCurrency(priceInput, profile.currency)],

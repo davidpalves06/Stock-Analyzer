@@ -20,15 +20,19 @@ export function MeanPeForm({ companyData }: { companyData: DetailedCompanyRespon
     const v = numericValue(financials.EPS);
     return v !== null && Number.isFinite(v) ? String(v) : "0";
   })();
+  const defaultEpsGrowthVal = (() => {
+    const v = numericValue(financials.AverageRevenueGrowthYoY);
+    return v !== null && Number.isFinite(v) ? v : 8;
+  })();
 
   const [isEditingCurrentValues, setIsEditingCurrentValues] = useState(false);
   const [priceInput, setPriceInput] = useState(String(profile.price));
   const [epsInput, setEpsInput] = useState(defaultEps);
   const [years, setYears] = useState(5);
   const [assumptions, setAssumptions] = useState<Record<Scenario, MeanPeAssumption>>({
-    bear: { epsGrowthRate: "4", expectedPeMultiple: String(Math.max(5, Number(defaultPeMultiple) - 3).toFixed(2)) },
-    base: { epsGrowthRate: "8", expectedPeMultiple: defaultPeMultiple },
-    bull: { epsGrowthRate: "12", expectedPeMultiple: String((Number(defaultPeMultiple) + 4).toFixed(2)) },
+    bear: { epsGrowthRate: (defaultEpsGrowthVal - 2).toFixed(2), expectedPeMultiple: String(Math.max(5, Number(defaultPeMultiple) - 3).toFixed(2)) },
+    base: { epsGrowthRate: defaultEpsGrowthVal.toFixed(2), expectedPeMultiple: defaultPeMultiple },
+    bull: { epsGrowthRate: (defaultEpsGrowthVal + 2).toFixed(2), expectedPeMultiple: String((Number(defaultPeMultiple) + 4).toFixed(2)) },
   });
 
   const currentPrice = numericValue(priceInput);

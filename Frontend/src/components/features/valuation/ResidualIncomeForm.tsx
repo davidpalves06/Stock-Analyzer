@@ -8,7 +8,6 @@ import { useScenarioValuation } from "./useScenarioValuation";
 
 type RimAssumption = {
   returnOnEquity: string;
-  dividendPayoutRatio: string;
 };
 
 export function ResidualIncomeForm({ companyData }: { companyData: DetailedCompanyResponse }) {
@@ -17,8 +16,7 @@ export function ResidualIncomeForm({ companyData }: { companyData: DetailedCompa
 
   const defaultBvps = (() => {
     const bv = numericValue(financials.BookValue);
-    const shares = numericValue(financials.SharesOutstanding);
-    if (bv !== null && shares !== null && Number.isFinite(bv) && Number.isFinite(shares) && shares !== 0) return String((bv / shares).toFixed(2));
+    if (bv !== null && Number.isFinite(bv)) return String(bv.toFixed(2));
     return "10";
   })();
   const defaultRoe = (() => {
@@ -38,6 +36,10 @@ export function ResidualIncomeForm({ companyData }: { companyData: DetailedCompa
     }
     return "30";
   })();
+  const defaultPayoutVal = (() => {
+    const v = numericValue(defaultPayout);
+    return v !== null && Number.isFinite(v) ? v : 30;
+  })();
 
   const [isEditingCurrentValues, setIsEditingCurrentValues] = useState(false);
   const [priceInput, setPriceInput] = useState(String(profile.price));
@@ -45,10 +47,11 @@ export function ResidualIncomeForm({ companyData }: { companyData: DetailedCompa
   const [years, setYears] = useState(5);
   const [costOfEquity, setCostOfEquity] = useState("10");
   const [terminalGrowthRate, setTerminalGrowthRate] = useState("2.5");
+  const [dividendPayoutRatio, setDividendPayoutRatio] = useState(defaultPayout);
   const [assumptions, setAssumptions] = useState<Record<Scenario, RimAssumption>>({
-    bear: { returnOnEquity: String((Number(defaultRoe) - 3).toFixed(2)), dividendPayoutRatio: "50" },
-    base: { returnOnEquity: defaultRoe, dividendPayoutRatio: defaultPayout },
-    bull: { returnOnEquity: String((Number(defaultRoe) + 3).toFixed(2)), dividendPayoutRatio: "20" },
+    bear: { returnOnEquity: String((Number(defaultRoe) - 3).toFixed(2)) },
+    base: { returnOnEquity: defaultRoe },
+    bull: { returnOnEquity: String((Number(defaultRoe) + 3).toFixed(2)) },
   });
 
   const currentPrice = numericValue(priceInput);
@@ -76,11 +79,12 @@ export function ResidualIncomeForm({ companyData }: { companyData: DetailedCompa
     reset();
     const sharedCostOfEquity = numericValue(costOfEquity) ?? 0;
     const sharedTerminalGrowthRate = numericValue(terminalGrowthRate) ?? 0;
+    const sharedDividendPayoutRatio = numericValue(dividendPayoutRatio) ?? 0;
     const build = (a: RimAssumption) => ({
       price: currentPrice,
       bookValuePerShare,
       returnOnEquity: numericValue(a.returnOnEquity) ?? 0,
-      dividendPayoutRatio: numericValue(a.dividendPayoutRatio) ?? 0,
+      dividendPayoutRatio: sharedDividendPayoutRatio,
       costOfEquity: sharedCostOfEquity,
       yearsToProject: years,
       terminalGrowthRate: sharedTerminalGrowthRate,
@@ -113,7 +117,7 @@ export function ResidualIncomeForm({ companyData }: { companyData: DetailedCompa
 
       <section aria-labelledby="rim-assumptions-title">
         <h2 className="text-lg font-semibold text-foreground" id="rim-assumptions-title">Projection assumptions — Bear / Base / Bull</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3 max-w-2xl items-end">
+        <div className="mt-4 grid gap-4 sm:grid-cols-4 max-w-3xl items-end">
           <div>
             <label className="text-sm font-medium text-foreground flex min-h-10 items-end leading-tight" htmlFor="projection-years-rim">Years to project (shared)</label>
             <select className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="projection-years-rim" onChange={(event) => setYears(Number(event.target.value))} value={years}>
@@ -128,6 +132,10 @@ export function ResidualIncomeForm({ companyData }: { companyData: DetailedCompa
             <label className="text-sm font-medium text-foreground flex min-h-10 items-end leading-tight" htmlFor="terminal-growth-rate-rim">Terminal growth rate (%) (shared)</label>
             <input className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="terminal-growth-rate-rim" onChange={(event) => setTerminalGrowthRate(event.target.value)} step="0.01" type="number" value={terminalGrowthRate} />
           </div>
+          <div>
+            <label className="text-sm font-medium text-foreground flex min-h-10 items-end leading-tight" htmlFor="payout-ratio-rim">Dividend payout ratio (%) (shared)</label>
+            <input className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="payout-ratio-rim" max="100" min="0" onChange={(event) => setDividendPayoutRatio(event.target.value)} step="0.01" type="number" value={dividendPayoutRatio} />
+          </div>
         </div>
         <div className="mt-6 grid gap-6 md:grid-cols-3">
           {SCENARIOS.map((scenario) => (
@@ -136,10 +144,6 @@ export function ResidualIncomeForm({ companyData }: { companyData: DetailedCompa
               <div>
                 <label className="text-sm font-medium text-foreground" htmlFor={`rim-${scenario}-roe`}>Return on equity (%)</label>
                 <input id={`rim-${scenario}-roe`} className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" onChange={(e) => updateAssumption(scenario, "returnOnEquity", e.target.value)} step="0.01" type="number" value={assumptions[scenario].returnOnEquity} />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground" htmlFor={`rim-${scenario}-payout`}>Dividend payout ratio (%)</label>
-                <input id={`rim-${scenario}-payout`} className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" max="100" min="0" onChange={(e) => updateAssumption(scenario, "dividendPayoutRatio", e.target.value)} step="0.01" type="number" value={assumptions[scenario].dividendPayoutRatio} />
               </div>
               <ScenarioError message={errors[scenario]} />
             </div>

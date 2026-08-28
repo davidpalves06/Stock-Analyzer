@@ -14,13 +14,16 @@ export function MeanPbForm({ companyData }: { companyData: DetailedCompanyRespon
 
   const defaultBvps = (() => {
     const bv = numericValue(financials.BookValue);
-    const shares = numericValue(financials.SharesOutstanding);
-    if (bv !== null && shares !== null && Number.isFinite(bv) && Number.isFinite(shares) && shares !== 0) return String((bv / shares).toFixed(2));
+    if (bv !== null && Number.isFinite(bv)) return String(bv.toFixed(2));
     return "0";
   })();
   const defaultPbMultiple = (() => {
     const v = numericValue(financials.PriceToBookRatio);
     return v !== null && Number.isFinite(v) && v > 0 ? String(v.toFixed(2)) : "1.5";
+  })();
+  const defaultBookGrowthVal = (() => {
+    const v = numericValue(financials.AverageRevenueGrowthYoY);
+    return v !== null && Number.isFinite(v) ? v : 8;
   })();
 
   const [isEditingCurrentValues, setIsEditingCurrentValues] = useState(false);
@@ -28,9 +31,9 @@ export function MeanPbForm({ companyData }: { companyData: DetailedCompanyRespon
   const [bvpsInput, setBvpsInput] = useState(defaultBvps);
   const [years, setYears] = useState(5);
   const [assumptions, setAssumptions] = useState<Record<Scenario, MeanPbAssumption>>({
-    bear: { bookGrowthRate: "4", expectedPbMultiple: String(Math.max(0.5, Number(defaultPbMultiple) - 0.5).toFixed(2)) },
-    base: { bookGrowthRate: "8", expectedPbMultiple: defaultPbMultiple },
-    bull: { bookGrowthRate: "12", expectedPbMultiple: String((Number(defaultPbMultiple) + 0.5).toFixed(2)) },
+    bear: { bookGrowthRate: (defaultBookGrowthVal - 2).toFixed(2), expectedPbMultiple: String(Math.max(0.5, Number(defaultPbMultiple) - 0.5).toFixed(2)) },
+    base: { bookGrowthRate: defaultBookGrowthVal.toFixed(2), expectedPbMultiple: defaultPbMultiple },
+    bull: { bookGrowthRate: (defaultBookGrowthVal + 2).toFixed(2), expectedPbMultiple: String((Number(defaultPbMultiple) + 0.5).toFixed(2)) },
   });
 
   const currentPrice = numericValue(priceInput);

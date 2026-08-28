@@ -15,6 +15,10 @@ export function MeanPsForm({ companyData }: { companyData: DetailedCompanyRespon
     const v = numericValue(financials.PriceToSalesRatioTTM);
     return v !== null && Number.isFinite(v) && v > 0 ? String(v.toFixed(2)) : "2";
   })();
+  const defaultRevenueGrowthVal = (() => {
+    const v = numericValue(financials.AverageRevenueGrowthYoY);
+    return v !== null && Number.isFinite(v) ? v : 5;
+  })();
 
   const [isEditingCurrentValues, setIsEditingCurrentValues] = useState(false);
   const [priceInput, setPriceInput] = useState(String(profile.price));
@@ -23,9 +27,9 @@ export function MeanPsForm({ companyData }: { companyData: DetailedCompanyRespon
   const [years, setYears] = useState(5);
 
   const [assumptions, setAssumptions] = useState<Record<Scenario, MeanPsAssumption>>({
-    bear: { revenueGrowthRate: "2", expectedPsMultiple: String(Math.max(0.5, Number(defaultPsMultiple) - 0.5).toFixed(2)), sharesGrowth: "1" },
-    base: { revenueGrowthRate: "5", expectedPsMultiple: defaultPsMultiple, sharesGrowth: "0" },
-    bull: { revenueGrowthRate: "8", expectedPsMultiple: String((Number(defaultPsMultiple) + 1).toFixed(2)), sharesGrowth: "-1" },
+    bear: { revenueGrowthRate: (defaultRevenueGrowthVal - 2).toFixed(2), expectedPsMultiple: String(Math.max(0.5, Number(defaultPsMultiple) - 0.5).toFixed(2)), sharesGrowth: "0" },
+    base: { revenueGrowthRate: defaultRevenueGrowthVal.toFixed(2), expectedPsMultiple: defaultPsMultiple, sharesGrowth: "0" },
+    bull: { revenueGrowthRate: (defaultRevenueGrowthVal + 2).toFixed(2), expectedPsMultiple: String((Number(defaultPsMultiple) + 1).toFixed(2)), sharesGrowth: "0" },
   });
 
   const currentPrice = numericValue(priceInput);

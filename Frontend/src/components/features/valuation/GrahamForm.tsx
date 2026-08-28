@@ -14,10 +14,7 @@ export function GrahamForm({ companyData }: { companyData: DetailedCompanyRespon
   })();
   const defaultBvps = (() => {
     const bv = numericValue(financials.BookValue);
-    const shares = numericValue(financials.SharesOutstanding);
-    if (bv !== null && shares !== null && Number.isFinite(bv) && Number.isFinite(shares) && shares !== 0) {
-      return String((bv / shares).toFixed(2));
-    }
+    if (bv !== null && Number.isFinite(bv)) return String(bv.toFixed(2));
     return "0";
   })();
 
