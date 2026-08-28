@@ -78,10 +78,10 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "relative flex w-full shrink-0 flex-col border-b border-border bg-card md:min-h-svh md:w-64 md:border-b-0 md:border-r",
+        "relative flex w-full shrink-0 flex-col border-b border-border bg-card md:w-64 md:border-b-0 md:border-r",
         isMobileMenuOpen
           ? "fixed inset-0 z-50 min-h-svh overflow-y-auto"
-          : "h-20 md:relative md:h-auto",
+          : "h-20 md:sticky md:top-0 md:h-svh md:max-h-svh md:overflow-hidden",
       )}
     >
       <div className="flex items-center justify-between gap-3 px-5 py-5 md:px-6 md:py-7">
@@ -119,7 +119,7 @@ export function Sidebar() {
 
       <div
         className={cn(
-          "flex flex-1 flex-col",
+          "flex flex-1 flex-col min-h-0 md:overflow-y-auto",
           !isMobileMenuOpen && "hidden md:flex",
         )}
       >
