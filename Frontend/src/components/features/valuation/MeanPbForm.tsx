@@ -2,12 +2,22 @@ import { useMemo, useState } from "react";
 
 import type { DetailedCompanyResponse, MeanPbResponse } from "@/lib/company";
 import { formatCurrency, formatLargeNumbers, formatSignedPercentage } from "@/lib/formatters";
-import { EditableField, numericValue, projectionOptions, resultTone, VALUATION_BASE } from "./shared";
+import { EditableField, numericValue, projectionOptions, resultTone, SCENARIOS, VALUATION_BASE, type Scenario } from "./shared";
+import { ScenarioColumnHeader, ScenarioError } from "./ScenarioLayout";
+import { useScenarioValuation } from "./useScenarioValuation";
+
+type MeanPbAssumption = { bookGrowthRate: string; expectedPbMultiple: string };
 
 export function MeanPbForm({ companyData }: { companyData: DetailedCompanyResponse }) {
   const profile = companyData.profile;
   const financials = companyData.financials;
 
+  const defaultBvps = (() => {
+    const bv = numericValue(financials.BookValue);
+    const shares = numericValue(financials.SharesOutstanding);
+    if (bv !== null && shares !== null && Number.isFinite(bv) && Number.isFinite(shares) && shares !== 0) return String((bv / shares).toFixed(2));
+    return "0";
+  })();
   const defaultPbMultiple = (() => {
     const v = numericValue(financials.PriceToBookRatio);
     return v !== null && Number.isFinite(v) && v > 0 ? String(v.toFixed(2)) : "1.5";
@@ -15,13 +25,13 @@ export function MeanPbForm({ companyData }: { companyData: DetailedCompanyRespon
 
   const [isEditingCurrentValues, setIsEditingCurrentValues] = useState(false);
   const [priceInput, setPriceInput] = useState(String(profile.price));
-  const [bvpsInput, setBvpsInput] = useState(financials.BookValue);
+  const [bvpsInput, setBvpsInput] = useState(defaultBvps);
   const [years, setYears] = useState(5);
-  const [bookGrowthRate, setBookGrowthRate] = useState("8");
-  const [expectedPbMultiple, setExpectedPbMultiple] = useState(defaultPbMultiple);
-  const [result, setResult] = useState<MeanPbResponse | null>(null);
-  const [isCalculating, setIsCalculating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [assumptions, setAssumptions] = useState<Record<Scenario, MeanPbAssumption>>({
+    bear: { bookGrowthRate: "4", expectedPbMultiple: String(Math.max(0.5, Number(defaultPbMultiple) - 0.5).toFixed(2)) },
+    base: { bookGrowthRate: "8", expectedPbMultiple: defaultPbMultiple },
+    bull: { bookGrowthRate: "12", expectedPbMultiple: String((Number(defaultPbMultiple) + 0.5).toFixed(2)) },
+  });
 
   const currentPrice = numericValue(priceInput);
   const bookValuePerShare = numericValue(bvpsInput);
@@ -30,115 +40,103 @@ export function MeanPbForm({ companyData }: { companyData: DetailedCompanyRespon
   const lockedFields = useMemo(() => [
     ["Price", isEditingCurrentValues ? priceInput : formatCurrency(priceInput, profile.currency)],
     ["Book value per share", isEditingCurrentValues ? bvpsInput : formatLargeNumbers(bvpsInput)],
+    ["Book value", formatLargeNumbers(financials.BookValue)],
     ["Current P/B", formatLargeNumbers(financials.PriceToBookRatio)],
   ], [bvpsInput, financials.BookValue, financials.PriceToBookRatio, isEditingCurrentValues, priceInput, profile.currency]);
 
-  async function calculate() {
+  const { results, errors, globalError, isCalculating, calculate, reset } = useScenarioValuation<MeanPbResponse>();
+  const hasResult = results.bear || results.base || results.bull;
+
+  function updateAssumption(scenario: Scenario, field: keyof MeanPbAssumption, value: string) {
+    setAssumptions((prev) => ({ ...prev, [scenario]: { ...prev[scenario], [field]: value } }));
+  }
+
+  async function calculateScenarios() {
     if (!isReady || currentPrice === null || bookValuePerShare === null) return;
-    setIsCalculating(true);
-    setError(null);
-    setResult(null);
-    try {
-      const response = await fetch(`${VALUATION_BASE}/mean-pb`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          price: currentPrice,
-          bookValuePerShare,
-          expectedBookGrowthRate: numericValue(bookGrowthRate) ?? 0,
-          yearsToProject: years,
-          expectedPbMultiple: numericValue(expectedPbMultiple) ?? 0,
-        }),
-      });
-      if (!response.ok) {
-        const text = await response.text();
-        throw new Error(text || "Unable to calculate the mean P/B valuation.");
-      }
-      setResult((await response.json()) as MeanPbResponse);
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to calculate the mean P/B valuation.");
-    } finally {
-      setIsCalculating(false);
-    }
+    reset();
+    const build = (a: MeanPbAssumption) => ({
+      price: currentPrice,
+      bookValuePerShare,
+      expectedBookGrowthRate: numericValue(a.bookGrowthRate) ?? 0,
+      yearsToProject: years,
+      expectedPbMultiple: numericValue(a.expectedPbMultiple) ?? 0,
+    });
+    await calculate(`${VALUATION_BASE}/mean-pb/scenarios`, { bear: build(assumptions.bear), base: build(assumptions.base), bull: build(assumptions.bull) });
   }
 
   return (
-    <form className="space-y-8 grid grid-cols-1 xl:grid-cols-2 gap-x-4" onSubmit={(event) => { event.preventDefault(); void calculate(); }}>
-      <div>
-        <section aria-labelledby="meanpb-current-values-title">
-          <h2 className="text-lg font-semibold text-foreground" id="meanpb-current-values-title">Current values</h2>
-          <div className="mt-3 flex items-center gap-3">
-            <input checked={isEditingCurrentValues} className="size-4 accent-primary" id="edit-current-values-meanpb" onChange={(event) => setIsEditingCurrentValues(event.target.checked)} type="checkbox" />
-            <label className="text-sm font-medium text-foreground" htmlFor="edit-current-values-meanpb">Edit current values</label>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">Values are locked by default and come from the company data.</p>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 items-end">
-            <EditableField editable={isEditingCurrentValues} label="Price" onChange={setPriceInput} value={lockedFields[0][1]} />
-            <EditableField editable={isEditingCurrentValues} label="Book value per share" onChange={setBvpsInput} value={lockedFields[1][1]} />
-            <EditableField editable={false} label="Current P/B" onChange={() => { }} value={lockedFields[2][1]} />
-          </div>
-        </section>
+    <form className="space-y-8" onSubmit={(event) => { event.preventDefault(); void calculateScenarios(); }}>
+      <section aria-labelledby="meanpb-current-values-title">
+        <h2 className="text-lg font-semibold text-foreground" id="meanpb-current-values-title">Current values</h2>
+        <div className="mt-3 flex items-center gap-3">
+          <input checked={isEditingCurrentValues} className="size-4 accent-primary" id="edit-current-values-meanpb" onChange={(event) => setIsEditingCurrentValues(event.target.checked)} type="checkbox" />
+          <label className="text-sm font-medium text-foreground" htmlFor="edit-current-values-meanpb">Edit current values</label>
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">Values are locked by default and come from the company data. Shared across all scenarios.</p>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 items-end">
+          <EditableField editable={isEditingCurrentValues} label="Price" onChange={setPriceInput} value={lockedFields[0][1]} />
+          <EditableField editable={isEditingCurrentValues} label="Book value per share" onChange={setBvpsInput} value={lockedFields[1][1]} />
+          <EditableField editable={false} label="Book value" onChange={() => {}} value={lockedFields[2][1]} />
+          <EditableField editable={false} label="Current P/B" onChange={() => {}} value={lockedFields[3][1]} />
+        </div>
+      </section>
 
-        <section aria-labelledby="meanpb-assumptions-title">
-          <h2 className="text-lg font-semibold text-foreground" id="meanpb-assumptions-title">Projection assumptions</h2>
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <div>
-              <label className="text-sm font-medium text-foreground" htmlFor="book-growth-rate">Book value growth rate (%)</label>
-              <input className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="book-growth-rate" onChange={(event) => setBookGrowthRate(event.target.value)} step="0.1" type="number" value={bookGrowthRate} />
-              <p className="mt-1 text-xs text-muted-foreground">Expected yearly book value growth (typed).</p>
+      <section aria-labelledby="meanpb-assumptions-title">
+        <h2 className="text-lg font-semibold text-foreground" id="meanpb-assumptions-title">Projection assumptions — Bear / Base / Bull</h2>
+        <div className="mt-4 max-w-xs">
+          <label className="text-sm font-medium text-foreground" htmlFor="projection-years-meanpb">Years to project (shared)</label>
+          <select className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="projection-years-meanpb" onChange={(event) => setYears(Number(event.target.value))} value={years}>
+            {projectionOptions.map((option) => <option key={option} value={option}>{option} years</option>)}
+          </select>
+        </div>
+        <div className="mt-6 grid gap-6 md:grid-cols-3">
+          {SCENARIOS.map((scenario) => (
+            <div key={scenario} className="space-y-4 rounded-lg border border-border bg-card p-4">
+              <ScenarioColumnHeader scenario={scenario} />
+              <div>
+                <label className="text-sm font-medium text-foreground" htmlFor={`meanpb-${scenario}-growth`}>Book value growth rate (%)</label>
+                <input id={`meanpb-${scenario}-growth`} className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" onChange={(e) => updateAssumption(scenario, "bookGrowthRate", e.target.value)} step="0.01" type="number" value={assumptions[scenario].bookGrowthRate} />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-foreground" htmlFor={`meanpb-${scenario}-multiple`}>Expected P/B multiple</label>
+                <input id={`meanpb-${scenario}-multiple`} className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" onChange={(e) => updateAssumption(scenario, "expectedPbMultiple", e.target.value)} step="0.01" type="number" value={assumptions[scenario].expectedPbMultiple} />
+              </div>
+              <ScenarioError message={errors[scenario]} />
             </div>
-            <div>
-              <label className="text-sm font-medium text-foreground" htmlFor="projection-years-meanpb">Years to project</label>
-              <select className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="projection-years-meanpb" onChange={(event) => setYears(Number(event.target.value))} value={years}>
-                {projectionOptions.map((option) => <option key={option} value={option}>{option} years</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-foreground" htmlFor="expected-pb-multiple">Expected P/B multiple</label>
-              <input className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="expected-pb-multiple" onChange={(event) => setExpectedPbMultiple(event.target.value)} step="0.1" type="number" value={expectedPbMultiple} />
-            </div>
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">Undiscounted exit multiple: future price = future BVPS × P/B.</p>
-        </section>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">Undiscounted exit multiple: future price = future BVPS × P/B.</p>
+      </section>
 
-        <button className="mt-6 min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60" disabled={isCalculating} type="submit">
-          {isCalculating ? "Calculating…" : "Calculate P/B"}
-        </button>
-      </div>
+      <button className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60" disabled={isCalculating} type="submit">
+        {isCalculating ? "Calculating…" : "Calculate All Scenarios"}
+      </button>
 
       {!isReady ? <p className="text-sm text-muted-foreground" role="status">Calculation requires price and book value per share.</p> : null}
-      {error ? <p aria-live="polite" className="text-sm text-destructive" role="alert">{error}</p> : null}
+      {globalError ? <p aria-live="polite" className="text-sm text-destructive" role="alert">{globalError}</p> : null}
 
-      {result ? (
+      {hasResult ? (
         <section aria-labelledby="meanpb-results-title" className="space-y-5 rounded-lg border border-border bg-card p-5">
           <div>
-            <h2 className="text-lg font-semibold text-foreground" id="meanpb-results-title">Mean P/B result</h2>
+            <h2 className="text-lg font-semibold text-foreground" id="meanpb-results-title">Mean P/B — Bear / Base / Bull</h2>
             <p className="mt-1 text-sm text-muted-foreground">Undiscounted exit-multiple valuation on book value.</p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ["Current price", formatCurrency(String(result.currentPrice), profile.currency)],
-              ["Future price target", formatCurrency(String(result.futurePriceTarget), profile.currency)],
-              ["Upside / downside", formatSignedPercentage(result.upsideDownsidePercentage)],
-              ["Price target CAGR", formatSignedPercentage(result.priceTargetCAGR)],
-            ].map(([label, value]) => (
-              <div className="rounded-md bg-muted/50 p-4" key={label}>
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-                <p className={`mt-2 text-xl font-semibold ${label === "Upside / downside" ? resultTone(result.upsideDownsidePercentage) : label === "Price target CAGR" ? resultTone(result.priceTargetCAGR) : "text-foreground"}`}>{value}</p>
-              </div>
-            ))}
+          <div className="grid gap-4 md:grid-cols-3">
+            {SCENARIOS.map((scenario) => {
+              const r = results[scenario];
+              if (!r) return <div key={scenario} className="rounded-md bg-muted/50 p-4"><ScenarioColumnHeader scenario={scenario} /><p className="mt-2 text-sm text-muted-foreground">{errors[scenario] ?? "No result"}</p></div>;
+              return (
+                <div key={scenario} className="space-y-3 rounded-md bg-muted/50 p-4">
+                  <ScenarioColumnHeader scenario={scenario} />
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between gap-2"><span className="text-muted-foreground">Future price</span><span className="font-semibold text-foreground">{formatCurrency(String(r.futurePriceTarget), profile.currency)}</span></div>
+                    <div className="flex justify-between gap-2"><span className="text-muted-foreground">Upside</span><span className={`font-semibold ${resultTone(r.upsideDownsidePercentage)}`}>{formatSignedPercentage(r.upsideDownsidePercentage)}</span></div>
+                    <div className="flex justify-between gap-2"><span className="text-muted-foreground">CAGR</span><span className={`font-semibold ${resultTone(r.priceTargetCAGR)}`}>{formatSignedPercentage(r.priceTargetCAGR)}</span></div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-            {[
-              ["Current BVPS", formatLargeNumbers(String(result.currentBookValuePerShare))],
-              ["Future BVPS", formatLargeNumbers(String(result.futureBookValuePerShare))],
-            ].map(([label, value]) => (
-              <div className="flex justify-between gap-4 border-b border-border pb-2" key={label as string}>
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className="font-medium text-foreground">{value}</dd>
-              </div>
-            ))}
-          </dl>
         </section>
       ) : null}
     </form>

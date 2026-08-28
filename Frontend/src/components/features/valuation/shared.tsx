@@ -1,5 +1,12 @@
-export const projectionOptions = [5, 10, 15];
+export const projectionOptions = [5, 10, 20];
 export const VALUATION_BASE = "http://localhost:8080/valuation-models";
+
+// Valuation tiers:
+// Tier 1 — Scenario models (bear/base/bull, batch): DCF, DDM, DNI, Mean P/S, Mean P/E, Mean P/B, Residual Income
+// Tier 2 — Point-estimate only (single call): Graham Number
+export type Scenario = "bear" | "base" | "bull";
+export const SCENARIOS: Scenario[] = ["bear", "base", "bull"];
+export const SCENARIO_LABELS: Record<Scenario, string> = { bear: "Bear", base: "Base", bull: "Bull" };
 
 export function numericValue(value: string | number | undefined) {
   const parsed = Number(String(value ?? "").replaceAll(",", ""));

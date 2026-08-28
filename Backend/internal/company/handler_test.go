@@ -37,6 +37,13 @@ func TestCompanyHandlerRoutesAndValidation(t *testing.T) {
 		{name: "mean-pb", path: "/valuation-models/mean-pb", body: `{`},
 		{name: "residual-income", path: "/valuation-models/residual-income", body: `{`},
 		{name: "graham", path: "/valuation-models/graham", body: `{`},
+		{name: "DCF scenarios", path: "/valuation-models/dcf/scenarios", body: `{`},
+		{name: "DDM scenarios", path: "/valuation-models/ddm/scenarios", body: `{`},
+		{name: "DNI scenarios", path: "/valuation-models/dni/scenarios", body: `{`},
+		{name: "mean-ps scenarios", path: "/valuation-models/mean-ps/scenarios", body: `{`},
+		{name: "mean-pe scenarios", path: "/valuation-models/mean-pe/scenarios", body: `{`},
+		{name: "mean-pb scenarios", path: "/valuation-models/mean-pb/scenarios", body: `{`},
+		{name: "residual-income scenarios", path: "/valuation-models/residual-income/scenarios", body: `{`},
 		{name: "tradable limit", path: "/tradable-companies?maxResults=invalid"},
 	}
 	for _, test := range tests {

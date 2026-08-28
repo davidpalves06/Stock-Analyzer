@@ -31,13 +31,22 @@ func (handler *Handler) Routes() http.Handler {
 	mux.HandleFunc("POST /company/{ticker}/earnings", handler.EarningsHandler)
 	mux.HandleFunc("GET /company/{ticker}/detailed", handler.DetailedCompanyHandler)
 	mux.HandleFunc("GET /tradable-companies", handler.TradableCompaniesHandler)
+	// Tier 1 — Scenario models (bear/base/bull)
 	mux.HandleFunc("POST /valuation-models/dcf", handler.DCFHandler)
+	mux.HandleFunc("POST /valuation-models/dcf/scenarios", handler.DCFScenariosHandler)
 	mux.HandleFunc("POST /valuation-models/ddm", handler.DDMHandler)
+	mux.HandleFunc("POST /valuation-models/ddm/scenarios", handler.DDMScenariosHandler)
 	mux.HandleFunc("POST /valuation-models/dni", handler.DNIHandler)
+	mux.HandleFunc("POST /valuation-models/dni/scenarios", handler.DNIScenariosHandler)
 	mux.HandleFunc("POST /valuation-models/mean-ps", handler.MeanPsHandler)
+	mux.HandleFunc("POST /valuation-models/mean-ps/scenarios", handler.MeanPsScenariosHandler)
 	mux.HandleFunc("POST /valuation-models/mean-pe", handler.MeanPeHandler)
+	mux.HandleFunc("POST /valuation-models/mean-pe/scenarios", handler.MeanPeScenariosHandler)
 	mux.HandleFunc("POST /valuation-models/mean-pb", handler.MeanPbHandler)
+	mux.HandleFunc("POST /valuation-models/mean-pb/scenarios", handler.MeanPbScenariosHandler)
 	mux.HandleFunc("POST /valuation-models/residual-income", handler.ResidualIncomeHandler)
+	mux.HandleFunc("POST /valuation-models/residual-income/scenarios", handler.ResidualIncomeScenariosHandler)
+	// Tier 2 — Point-estimate only
 	mux.HandleFunc("POST /valuation-models/graham", handler.GrahamHandler)
 	return mux
 }
@@ -149,6 +158,104 @@ func (handler *Handler) GrahamHandler(w http.ResponseWriter, r *http.Request) {
 	response, err := handler.valuationService.CalculateGraham(request)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, response)
+}
+
+func (handler *Handler) DCFScenariosHandler(w http.ResponseWriter, r *http.Request) {
+	var request service.DCFScenariosRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "invalid DCF scenarios request payload", http.StatusBadRequest)
+		return
+	}
+	response := handler.valuationService.CalculateDCFScenarios(request)
+	if len(response.Errors) == 3 {
+		http.Error(w, "all DCF scenarios failed", http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, response)
+}
+
+func (handler *Handler) DDMScenariosHandler(w http.ResponseWriter, r *http.Request) {
+	var request service.DDMScenariosRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "invalid DDM scenarios request payload", http.StatusBadRequest)
+		return
+	}
+	response := handler.valuationService.CalculateDDMScenarios(request)
+	if len(response.Errors) == 3 {
+		http.Error(w, "all DDM scenarios failed", http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, response)
+}
+
+func (handler *Handler) DNIScenariosHandler(w http.ResponseWriter, r *http.Request) {
+	var request service.DNIScenariosRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "invalid DNI scenarios request payload", http.StatusBadRequest)
+		return
+	}
+	response := handler.valuationService.CalculateDNIScenarios(request)
+	if len(response.Errors) == 3 {
+		http.Error(w, "all DNI scenarios failed", http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, response)
+}
+
+func (handler *Handler) MeanPsScenariosHandler(w http.ResponseWriter, r *http.Request) {
+	var request service.MeanPsScenariosRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "invalid mean P/S scenarios request payload", http.StatusBadRequest)
+		return
+	}
+	response := handler.valuationService.CalculateMeanPsScenarios(request)
+	if len(response.Errors) == 3 {
+		http.Error(w, "all mean P/S scenarios failed", http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, response)
+}
+
+func (handler *Handler) MeanPeScenariosHandler(w http.ResponseWriter, r *http.Request) {
+	var request service.MeanPeScenariosRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "invalid mean P/E scenarios request payload", http.StatusBadRequest)
+		return
+	}
+	response := handler.valuationService.CalculateMeanPeScenarios(request)
+	if len(response.Errors) == 3 {
+		http.Error(w, "all mean P/E scenarios failed", http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, response)
+}
+
+func (handler *Handler) MeanPbScenariosHandler(w http.ResponseWriter, r *http.Request) {
+	var request service.MeanPbScenariosRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "invalid mean P/B scenarios request payload", http.StatusBadRequest)
+		return
+	}
+	response := handler.valuationService.CalculateMeanPbScenarios(request)
+	if len(response.Errors) == 3 {
+		http.Error(w, "all mean P/B scenarios failed", http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, response)
+}
+
+func (handler *Handler) ResidualIncomeScenariosHandler(w http.ResponseWriter, r *http.Request) {
+	var request service.ResidualIncomeScenariosRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "invalid residual income scenarios request payload", http.StatusBadRequest)
+		return
+	}
+	response := handler.valuationService.CalculateResidualIncomeScenarios(request)
+	if len(response.Errors) == 3 {
+		http.Error(w, "all residual income scenarios failed", http.StatusBadRequest)
 		return
 	}
 	writeJSON(w, response)

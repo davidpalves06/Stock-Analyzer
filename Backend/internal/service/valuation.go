@@ -5,6 +5,12 @@ import (
 	"math"
 )
 
+// Valuation tiers:
+// Tier 1 — Scenario models (bear/base/bull via .../scenarios batch endpoints):
+//   DCF, DDM, DNI, Mean P/S, Mean P/E, Mean P/B, Residual Income
+// Tier 2 — Point-estimate only (single call, no scenarios):
+//   Graham Number
+
 // DCFRequest contains the assumptions used to project a company's future
 // terminal-year share price.
 type DCFRequest struct {
@@ -223,7 +229,7 @@ type ResidualIncomeProjection struct {
 	PresentValueOfResidual float64 `json:"presentValueOfResidual"`
 }
 
-// ValuationService calculates valuation models.
+// ValuationService calculates valuation models across two tiers.
 type ValuationService struct{}
 
 // NewValuationService creates a valuation service.
@@ -662,4 +668,258 @@ func (service *ValuationService) CalculateResidualIncome(request ResidualIncomeR
 		}
 	}
 	return response, nil
+}
+
+// --- Tier 1 scenario batch wrappers (bear/base/bull) ---
+
+type DCFScenariosRequest struct {
+	Bear DCFRequest `json:"bear"`
+	Base DCFRequest `json:"base"`
+	Bull DCFRequest `json:"bull"`
+}
+
+type DCFScenariosResponse struct {
+	Bear   *DCFResponse      `json:"bear,omitempty"`
+	Base   *DCFResponse      `json:"base,omitempty"`
+	Bull   *DCFResponse      `json:"bull,omitempty"`
+	Errors map[string]string `json:"errors,omitempty"`
+}
+
+func (service *ValuationService) CalculateDCFScenarios(request DCFScenariosRequest) DCFScenariosResponse {
+	response := DCFScenariosResponse{Errors: make(map[string]string)}
+	if result, err := service.CalculateDCF(request.Bear); err != nil {
+		response.Errors["bear"] = err.Error()
+	} else {
+		response.Bear = &result
+	}
+	if result, err := service.CalculateDCF(request.Base); err != nil {
+		response.Errors["base"] = err.Error()
+	} else {
+		response.Base = &result
+	}
+	if result, err := service.CalculateDCF(request.Bull); err != nil {
+		response.Errors["bull"] = err.Error()
+	} else {
+		response.Bull = &result
+	}
+	if len(response.Errors) == 0 {
+		response.Errors = nil
+	}
+	return response
+}
+
+type DNIScenariosRequest struct {
+	Bear DNIRequest `json:"bear"`
+	Base DNIRequest `json:"base"`
+	Bull DNIRequest `json:"bull"`
+}
+
+type DNIScenariosResponse struct {
+	Bear   *DNIResponse      `json:"bear,omitempty"`
+	Base   *DNIResponse      `json:"base,omitempty"`
+	Bull   *DNIResponse      `json:"bull,omitempty"`
+	Errors map[string]string `json:"errors,omitempty"`
+}
+
+func (service *ValuationService) CalculateDNIScenarios(request DNIScenariosRequest) DNIScenariosResponse {
+	response := DNIScenariosResponse{Errors: make(map[string]string)}
+	if result, err := service.CalculateDNI(request.Bear); err != nil {
+		response.Errors["bear"] = err.Error()
+	} else {
+		response.Bear = &result
+	}
+	if result, err := service.CalculateDNI(request.Base); err != nil {
+		response.Errors["base"] = err.Error()
+	} else {
+		response.Base = &result
+	}
+	if result, err := service.CalculateDNI(request.Bull); err != nil {
+		response.Errors["bull"] = err.Error()
+	} else {
+		response.Bull = &result
+	}
+	if len(response.Errors) == 0 {
+		response.Errors = nil
+	}
+	return response
+}
+
+type ResidualIncomeScenariosRequest struct {
+	Bear ResidualIncomeRequest `json:"bear"`
+	Base ResidualIncomeRequest `json:"base"`
+	Bull ResidualIncomeRequest `json:"bull"`
+}
+
+type ResidualIncomeScenariosResponse struct {
+	Bear   *ResidualIncomeResponse `json:"bear,omitempty"`
+	Base   *ResidualIncomeResponse `json:"base,omitempty"`
+	Bull   *ResidualIncomeResponse `json:"bull,omitempty"`
+	Errors map[string]string       `json:"errors,omitempty"`
+}
+
+func (service *ValuationService) CalculateResidualIncomeScenarios(request ResidualIncomeScenariosRequest) ResidualIncomeScenariosResponse {
+	response := ResidualIncomeScenariosResponse{Errors: make(map[string]string)}
+	if result, err := service.CalculateResidualIncome(request.Bear); err != nil {
+		response.Errors["bear"] = err.Error()
+	} else {
+		response.Bear = &result
+	}
+	if result, err := service.CalculateResidualIncome(request.Base); err != nil {
+		response.Errors["base"] = err.Error()
+	} else {
+		response.Base = &result
+	}
+	if result, err := service.CalculateResidualIncome(request.Bull); err != nil {
+		response.Errors["bull"] = err.Error()
+	} else {
+		response.Bull = &result
+	}
+	if len(response.Errors) == 0 {
+		response.Errors = nil
+	}
+	return response
+}
+
+type MeanPsScenariosRequest struct {
+	Bear MeanPsRequest `json:"bear"`
+	Base MeanPsRequest `json:"base"`
+	Bull MeanPsRequest `json:"bull"`
+}
+
+type MeanPsScenariosResponse struct {
+	Bear   *MeanPsResponse   `json:"bear,omitempty"`
+	Base   *MeanPsResponse   `json:"base,omitempty"`
+	Bull   *MeanPsResponse   `json:"bull,omitempty"`
+	Errors map[string]string `json:"errors,omitempty"`
+}
+
+func (service *ValuationService) CalculateMeanPsScenarios(request MeanPsScenariosRequest) MeanPsScenariosResponse {
+	response := MeanPsScenariosResponse{Errors: make(map[string]string)}
+	if result, err := service.CalculateMeanPs(request.Bear); err != nil {
+		response.Errors["bear"] = err.Error()
+	} else {
+		response.Bear = &result
+	}
+	if result, err := service.CalculateMeanPs(request.Base); err != nil {
+		response.Errors["base"] = err.Error()
+	} else {
+		response.Base = &result
+	}
+	if result, err := service.CalculateMeanPs(request.Bull); err != nil {
+		response.Errors["bull"] = err.Error()
+	} else {
+		response.Bull = &result
+	}
+	if len(response.Errors) == 0 {
+		response.Errors = nil
+	}
+	return response
+}
+
+type MeanPeScenariosRequest struct {
+	Bear MeanPeRequest `json:"bear"`
+	Base MeanPeRequest `json:"base"`
+	Bull MeanPeRequest `json:"bull"`
+}
+
+type MeanPeScenariosResponse struct {
+	Bear   *MeanPeResponse   `json:"bear,omitempty"`
+	Base   *MeanPeResponse   `json:"base,omitempty"`
+	Bull   *MeanPeResponse   `json:"bull,omitempty"`
+	Errors map[string]string `json:"errors,omitempty"`
+}
+
+func (service *ValuationService) CalculateMeanPeScenarios(request MeanPeScenariosRequest) MeanPeScenariosResponse {
+	response := MeanPeScenariosResponse{Errors: make(map[string]string)}
+	if result, err := service.CalculateMeanPe(request.Bear); err != nil {
+		response.Errors["bear"] = err.Error()
+	} else {
+		response.Bear = &result
+	}
+	if result, err := service.CalculateMeanPe(request.Base); err != nil {
+		response.Errors["base"] = err.Error()
+	} else {
+		response.Base = &result
+	}
+	if result, err := service.CalculateMeanPe(request.Bull); err != nil {
+		response.Errors["bull"] = err.Error()
+	} else {
+		response.Bull = &result
+	}
+	if len(response.Errors) == 0 {
+		response.Errors = nil
+	}
+	return response
+}
+
+type MeanPbScenariosRequest struct {
+	Bear MeanPbRequest `json:"bear"`
+	Base MeanPbRequest `json:"base"`
+	Bull MeanPbRequest `json:"bull"`
+}
+
+type MeanPbScenariosResponse struct {
+	Bear   *MeanPbResponse   `json:"bear,omitempty"`
+	Base   *MeanPbResponse   `json:"base,omitempty"`
+	Bull   *MeanPbResponse   `json:"bull,omitempty"`
+	Errors map[string]string `json:"errors,omitempty"`
+}
+
+func (service *ValuationService) CalculateMeanPbScenarios(request MeanPbScenariosRequest) MeanPbScenariosResponse {
+	response := MeanPbScenariosResponse{Errors: make(map[string]string)}
+	if result, err := service.CalculateMeanPb(request.Bear); err != nil {
+		response.Errors["bear"] = err.Error()
+	} else {
+		response.Bear = &result
+	}
+	if result, err := service.CalculateMeanPb(request.Base); err != nil {
+		response.Errors["base"] = err.Error()
+	} else {
+		response.Base = &result
+	}
+	if result, err := service.CalculateMeanPb(request.Bull); err != nil {
+		response.Errors["bull"] = err.Error()
+	} else {
+		response.Bull = &result
+	}
+	if len(response.Errors) == 0 {
+		response.Errors = nil
+	}
+	return response
+}
+
+type DDMScenariosRequest struct {
+	Bear DDMRequest `json:"bear"`
+	Base DDMRequest `json:"base"`
+	Bull DDMRequest `json:"bull"`
+}
+
+type DDMScenariosResponse struct {
+	Bear   *DDMResponse      `json:"bear,omitempty"`
+	Base   *DDMResponse      `json:"base,omitempty"`
+	Bull   *DDMResponse      `json:"bull,omitempty"`
+	Errors map[string]string `json:"errors,omitempty"`
+}
+
+func (service *ValuationService) CalculateDDMScenarios(request DDMScenariosRequest) DDMScenariosResponse {
+	response := DDMScenariosResponse{Errors: make(map[string]string)}
+	if result, err := service.CalculateDDM(request.Bear); err != nil {
+		response.Errors["bear"] = err.Error()
+	} else {
+		response.Bear = &result
+	}
+	if result, err := service.CalculateDDM(request.Base); err != nil {
+		response.Errors["base"] = err.Error()
+	} else {
+		response.Base = &result
+	}
+	if result, err := service.CalculateDDM(request.Bull); err != nil {
+		response.Errors["bull"] = err.Error()
+	} else {
+		response.Bull = &result
+	}
+	if len(response.Errors) == 0 {
+		response.Errors = nil
+	}
+	return response
 }

@@ -409,6 +409,73 @@ func TestCalculateResidualIncomeRejectsInvalidInputs(t *testing.T) {
 	}
 }
 
+func TestCalculateDCFScenarios(t *testing.T) {
+	service := NewValuationService()
+	baseReq := DCFRequest{Price: 100, SharesOutstanding: 100, Revenue: 1000, YearsToProject: 2, FCFMarginPrediction: 10, DiscountRate: 10, TerminalGrowthRate: 0}
+	bearReq := baseReq
+	bearReq.ExpectedRevenueGrowthRate = 2
+	baseReq.ExpectedRevenueGrowthRate = 5
+	bullReq := baseReq
+	bullReq.ExpectedRevenueGrowthRate = 8
+	response := service.CalculateDCFScenarios(DCFScenariosRequest{Bear: bearReq, Base: baseReq, Bull: bullReq})
+	if response.Bear == nil || response.Base == nil || response.Bull == nil {
+		t.Fatalf("expected all scenarios to succeed, errors: %v", response.Errors)
+	}
+	if response.Errors != nil {
+		t.Fatalf("unexpected errors: %v", response.Errors)
+	}
+	if !(response.Bear.ProjectedSharePrice < response.Base.ProjectedSharePrice && response.Base.ProjectedSharePrice < response.Bull.ProjectedSharePrice) {
+		t.Fatalf("expected bear < base < bull fair price, got bear=%v base=%v bull=%v", response.Bear.ProjectedSharePrice, response.Base.ProjectedSharePrice, response.Bull.ProjectedSharePrice)
+	}
+}
+
+func TestCalculateDCFScenariosPartialFailure(t *testing.T) {
+	service := NewValuationService()
+	validReq := DCFRequest{SharesOutstanding: 100, Revenue: 1000, YearsToProject: 2, FCFMarginPrediction: 10, DiscountRate: 10, TerminalGrowthRate: 0, ExpectedRevenueGrowthRate: 5}
+	invalidReq := validReq
+	invalidReq.DiscountRate = 0 // discount <= terminal
+	response := service.CalculateDCFScenarios(DCFScenariosRequest{Bear: validReq, Base: invalidReq, Bull: validReq})
+	if response.Bear == nil || response.Bull == nil {
+		t.Fatal("expected bear and bull to succeed")
+	}
+	if response.Base != nil {
+		t.Fatal("expected base to fail")
+	}
+	if response.Errors["base"] == "" {
+		t.Fatal("expected base error")
+	}
+}
+
+func TestCalculateMeanPeScenarios(t *testing.T) {
+	service := NewValuationService()
+	base := MeanPeRequest{Price: 20, EPS: 2, YearsToProject: 2, ExpectedPeMultiple: 15, ExpectedEpsGrowthRate: 5}
+	bear := base
+	bear.ExpectedEpsGrowthRate = 2
+	bear.ExpectedPeMultiple = 12
+	bull := base
+	bull.ExpectedEpsGrowthRate = 8
+	bull.ExpectedPeMultiple = 18
+	response := service.CalculateMeanPeScenarios(MeanPeScenariosRequest{Bear: bear, Base: base, Bull: bull})
+	if response.Bear == nil || response.Base == nil || response.Bull == nil {
+		t.Fatalf("expected all scenarios to succeed, errors: %v", response.Errors)
+	}
+	if !(response.Bear.FuturePriceTarget < response.Base.FuturePriceTarget && response.Base.FuturePriceTarget < response.Bull.FuturePriceTarget) {
+		t.Fatalf("expected bear < base < bull, got %v %v %v", response.Bear.FuturePriceTarget, response.Base.FuturePriceTarget, response.Bull.FuturePriceTarget)
+	}
+}
+
+func TestCalculateResidualIncomeScenarios(t *testing.T) {
+	service := NewValuationService()
+	base := ResidualIncomeRequest{Price: 20, BookValuePerShare: 10, ReturnOnEquity: 12, DividendPayoutRatio: 30, CostOfEquity: 10, YearsToProject: 2, TerminalGrowthRate: 2}
+	response := service.CalculateResidualIncomeScenarios(ResidualIncomeScenariosRequest{Bear: base, Base: base, Bull: base})
+	if response.Bear == nil || response.Base == nil || response.Bull == nil {
+		t.Fatalf("expected all scenarios to succeed, errors: %v", response.Errors)
+	}
+	if response.Errors != nil {
+		t.Fatalf("unexpected errors: %v", response.Errors)
+	}
+}
+
 func almostEqual(left, right float64) bool {
 	return math.Abs(left-right) < 0.000001
 }

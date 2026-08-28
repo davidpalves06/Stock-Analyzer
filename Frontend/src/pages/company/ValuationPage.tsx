@@ -11,6 +11,11 @@ import { MeanPsForm } from "@/components/features/valuation/MeanPsForm";
 import { ResidualIncomeForm } from "@/components/features/valuation/ResidualIncomeForm";
 import type { DetailedCompanyResponse } from "@/lib/company";
 
+// Valuation tiers:
+// Tier 1 — Scenario models (bear/base/bull, batch POST .../scenarios):
+//   DCF, DDM, DNI, Mean P/S, Mean P/E, Mean P/B, Residual Income
+// Tier 2 — Point-estimate only (single POST, no scenarios):
+//   Graham Number
 const valuationModels = [
   { value: "dcf", label: "Discounted Free Cash Flow" },
   { value: "ddm", label: "Dividend Discount Model" },
