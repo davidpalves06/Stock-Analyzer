@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Loader2 } from "lucide-react";
 
 import type { DetailedCompanyResponse, MeanPsResponse } from "@/lib/company";
 import { formatCurrency, formatLargeNumbers, formatSignedPercentage } from "@/lib/formatters";
 import { EditableField, numericValue, projectionOptions, resultTone, SCENARIOS, VALUATION_BASE, type Scenario } from "./shared";
+import { loadPersisted, savePersisted, valuationStorageKey } from "@/lib/storage";
 import { ScenarioColumnHeader, ScenarioError } from "./ScenarioLayout";
 import { useScenarioValuation } from "./useScenarioValuation";
 
@@ -33,6 +34,23 @@ export function MeanPsForm({ companyData }: { companyData: DetailedCompanyRespon
     base: { revenueGrowthRate: defaultRevenueGrowthVal.toFixed(2), expectedPsMultiple: defaultPsMultiple, sharesGrowth: "0" },
     bull: { revenueGrowthRate: (defaultRevenueGrowthVal + 2).toFixed(2), expectedPsMultiple: String((Number(defaultPsMultiple) + 1).toFixed(2)), sharesGrowth: "0" },
   });
+  const ticker = companyData.profile.symbol.toUpperCase();
+  const storageKey = valuationStorageKey(ticker, "mean-ps");
+  const [hasHydrated, setHasHydrated] = useState(false);
+
+  useEffect(() => {
+    const persisted = loadPersisted(storageKey);
+    if (!persisted || !persisted.shared || !persisted.assumptions) return;
+    try {
+      const shared = persisted.shared as Record<string, unknown>;
+      if (typeof shared.years === "number" && (projectionOptions as readonly number[]).includes(shared.years)) setYears(shared.years);
+      const a = persisted.assumptions as Record<Scenario, MeanPsAssumption>;
+      if (a.bear && a.base && a.bull && typeof a.bear.revenueGrowthRate === "string" && typeof a.bear.expectedPsMultiple === "string" && typeof a.bear.sharesGrowth === "string") {
+        setAssumptions(a as Record<Scenario, MeanPsAssumption>);
+      }
+      setHasHydrated(true);
+    } catch {}
+  }, [storageKey]);
 
   const currentPrice = numericValue(priceInput);
   const revenue = numericValue(revenueInput);
@@ -65,8 +83,25 @@ export function MeanPsForm({ companyData }: { companyData: DetailedCompanyRespon
       expectedShareDilution: numericValue(a.sharesGrowth) ?? 0,
       expectedPsMultiple: numericValue(a.expectedPsMultiple) ?? 0,
     });
-    await calculate(`${VALUATION_BASE}/mean-ps/scenarios`, { bear: build(assumptions.bear), base: build(assumptions.base), bull: build(assumptions.bull) });
+    const data = await calculate(`${VALUATION_BASE}/mean-ps/scenarios`, { bear: build(assumptions.bear), base: build(assumptions.base), bull: build(assumptions.bull) });
+    if (data && (data.bear || data.base || data.bull)) {
+      savePersisted(storageKey, {
+        v: 1,
+        updatedAt: new Date().toISOString(),
+        ticker,
+        model: "mean-ps",
+        shared: { years },
+        assumptions,
+      });
+    }
   }
+
+  useEffect(() => {
+    if (!hasHydrated || !isReady || isCalculating) return;
+    void calculateScenarios();
+    setHasHydrated(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasHydrated, isReady]);
 
   return (
     <form className="space-y-8" onSubmit={(event) => { event.preventDefault(); void calculateScenarios(); }}>

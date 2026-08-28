@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Loader2 } from "lucide-react";
 
 import type { DetailedCompanyResponse, MeanPeResponse } from "@/lib/company";
 import { formatCurrency, formatLargeNumbers, formatSignedPercentage } from "@/lib/formatters";
 import { EditableField, numericValue, projectionOptions, resultTone, SCENARIOS, VALUATION_BASE, type Scenario } from "./shared";
+import { loadPersisted, savePersisted, valuationStorageKey } from "@/lib/storage";
 import { ScenarioColumnHeader, ScenarioError } from "./ScenarioLayout";
 import { useScenarioValuation } from "./useScenarioValuation";
 
@@ -36,6 +37,23 @@ export function MeanPeForm({ companyData }: { companyData: DetailedCompanyRespon
     base: { epsGrowthRate: defaultEpsGrowthVal.toFixed(2), expectedPeMultiple: defaultPeMultiple },
     bull: { epsGrowthRate: (defaultEpsGrowthVal + 2).toFixed(2), expectedPeMultiple: String((Number(defaultPeMultiple) + 4).toFixed(2)) },
   });
+  const ticker = companyData.profile.symbol.toUpperCase();
+  const storageKey = valuationStorageKey(ticker, "mean-pe");
+  const [hasHydrated, setHasHydrated] = useState(false);
+
+  useEffect(() => {
+    const persisted = loadPersisted(storageKey);
+    if (!persisted || !persisted.shared || !persisted.assumptions) return;
+    try {
+      const shared = persisted.shared as Record<string, unknown>;
+      if (typeof shared.years === "number" && (projectionOptions as readonly number[]).includes(shared.years)) setYears(shared.years);
+      const a = persisted.assumptions as Record<Scenario, MeanPeAssumption>;
+      if (a.bear && a.base && a.bull && typeof a.bear.epsGrowthRate === "string" && typeof a.bear.expectedPeMultiple === "string") {
+        setAssumptions(a as Record<Scenario, MeanPeAssumption>);
+      }
+      setHasHydrated(true);
+    } catch {}
+  }, [storageKey]);
 
   const currentPrice = numericValue(priceInput);
   const eps = numericValue(epsInput);
@@ -65,8 +83,25 @@ export function MeanPeForm({ companyData }: { companyData: DetailedCompanyRespon
       yearsToProject: years,
       expectedPeMultiple: numericValue(a.expectedPeMultiple) ?? 0,
     });
-    await calculate(`${VALUATION_BASE}/mean-pe/scenarios`, { bear: build(assumptions.bear), base: build(assumptions.base), bull: build(assumptions.bull) });
+    const data = await calculate(`${VALUATION_BASE}/mean-pe/scenarios`, { bear: build(assumptions.bear), base: build(assumptions.base), bull: build(assumptions.bull) });
+    if (data && (data.bear || data.base || data.bull)) {
+      savePersisted(storageKey, {
+        v: 1,
+        updatedAt: new Date().toISOString(),
+        ticker,
+        model: "mean-pe",
+        shared: { years },
+        assumptions,
+      });
+    }
   }
+
+  useEffect(() => {
+    if (!hasHydrated || !isReady || isCalculating) return;
+    void calculateScenarios();
+    setHasHydrated(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasHydrated, isReady]);
 
   return (
     <form className="space-y-8" onSubmit={(event) => { event.preventDefault(); void calculateScenarios(); }}>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Loader2 } from "lucide-react";
 
@@ -7,6 +7,7 @@ import { formatCurrency, formatLargeNumbers, formatSignedPercentage } from "@/li
 import { EditableField, numericValue, projectionOptions, resultTone, SCENARIOS, VALUATION_BASE, type Scenario } from "./valuation/shared";
 import { ScenarioColumnHeader, ScenarioError } from "./valuation/ScenarioLayout";
 import { useScenarioValuation } from "./valuation/useScenarioValuation";
+import { loadPersisted, savePersisted, valuationStorageKey } from "@/lib/storage";
 
 type DcfAssumption = {
   revenueGrowthRate: string;
@@ -60,6 +61,26 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
   const { results, errors, globalError, isCalculating, calculate, reset } = useScenarioValuation<DCFResponse>();
   const hasResult = results.bear || results.base || results.bull;
 
+  const ticker = companyData.profile.symbol.toUpperCase();
+  const storageKey = valuationStorageKey(ticker, "dcf");
+  const [hasHydrated, setHasHydrated] = useState(false);
+
+  useEffect(() => {
+    const persisted = loadPersisted(storageKey);
+    if (!persisted || !persisted.shared || !persisted.assumptions) return;
+    try {
+      const shared = persisted.shared as { years?: number; discountRate?: string; terminalGrowthRate?: string };
+      if (typeof shared.years === "number" && (projectionOptions as readonly number[]).includes(shared.years)) setYears(shared.years);
+      if (typeof shared.discountRate === "string") setDiscountRate(shared.discountRate);
+      if (typeof shared.terminalGrowthRate === "string") setTerminalGrowthRate(shared.terminalGrowthRate);
+      const a = persisted.assumptions as Record<Scenario, DcfAssumption>;
+      if (a.bear && a.base && a.bull && typeof a.bear.revenueGrowthRate === "string" && typeof a.bear.fcfMargin === "string" && typeof a.bear.sharesGrowth === "string") {
+        setAssumptions(a);
+      }
+      setHasHydrated(true);
+    } catch {}
+  }, [storageKey]);
+
   function updateAssumption(scenario: Scenario, field: keyof DcfAssumption, value: string) {
     setAssumptions((prev) => ({ ...prev, [scenario]: { ...prev[scenario], [field]: value } }));
   }
@@ -81,12 +102,29 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
       discountRate: sharedDiscountRate,
       terminalGrowthRate: sharedTerminalGrowthRate,
     });
-    await calculate(`${VALUATION_BASE}/dcf/scenarios`, {
+    const data = await calculate(`${VALUATION_BASE}/dcf/scenarios`, {
       bear: build(assumptions.bear),
       base: build(assumptions.base),
       bull: build(assumptions.bull),
     });
+    if (data && (data.bear || data.base || data.bull)) {
+      savePersisted(storageKey, {
+        v: 1,
+        updatedAt: new Date().toISOString(),
+        ticker,
+        model: "dcf",
+        shared: { years, discountRate, terminalGrowthRate },
+        assumptions,
+      });
+    }
   }
+
+  useEffect(() => {
+    if (!hasHydrated || !isReady || isCalculating) return;
+    void calculateScenarios();
+    setHasHydrated(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasHydrated, isReady]);
 
   return (
     <form className="space-y-8" onSubmit={(event) => { event.preventDefault(); void calculateScenarios(); }}>

@@ -60,15 +60,15 @@ export function ValuationPage() {
         {isLoading ? <p aria-live="polite" className="mt-6 text-sm text-muted-foreground">Loading valuation inputs…</p> : null}
         {error ? <p aria-live="polite" className="mt-6 text-sm text-destructive" role="alert">{error}</p> : null}
         {!isLoading && !error && companyData ? (
-          <div className="mt-8">
-            {model === "dcf" ? <DcfForm companyData={companyData} /> : null}
-            {model === "ddm" ? <DdmForm companyData={companyData} /> : null}
-            {model === "dni" ? <DniForm companyData={companyData} /> : null}
-            {model === "mean-ps" ? <MeanPsForm companyData={companyData} /> : null}
-            {model === "mean-pe" ? <MeanPeForm companyData={companyData} /> : null}
-            {model === "mean-pb" ? <MeanPbForm companyData={companyData} /> : null}
-            {model === "residual-income" ? <ResidualIncomeForm companyData={companyData} /> : null}
-            {model === "graham" ? <GrahamForm companyData={companyData} /> : null}
+          <div className="mt-8" key={companyData.profile.symbol}>
+            {model === "dcf" ? <DcfForm key={`${companyData.profile.symbol}-dcf`} companyData={companyData} /> : null}
+            {model === "ddm" ? <DdmForm key={`${companyData.profile.symbol}-ddm`} companyData={companyData} /> : null}
+            {model === "dni" ? <DniForm key={`${companyData.profile.symbol}-dni`} companyData={companyData} /> : null}
+            {model === "mean-ps" ? <MeanPsForm key={`${companyData.profile.symbol}-mean-ps`} companyData={companyData} /> : null}
+            {model === "mean-pe" ? <MeanPeForm key={`${companyData.profile.symbol}-mean-pe`} companyData={companyData} /> : null}
+            {model === "mean-pb" ? <MeanPbForm key={`${companyData.profile.symbol}-mean-pb`} companyData={companyData} /> : null}
+            {model === "residual-income" ? <ResidualIncomeForm key={`${companyData.profile.symbol}-residual-income`} companyData={companyData} /> : null}
+            {model === "graham" ? <GrahamForm key={`${companyData.profile.symbol}-graham`} companyData={companyData} /> : null}
           </div>
         ) : null}
       </div>

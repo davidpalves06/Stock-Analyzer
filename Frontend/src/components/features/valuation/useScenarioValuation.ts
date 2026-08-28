@@ -10,7 +10,7 @@ export function useScenarioValuation<TR>() {
   const [isCalculating, setIsCalculating] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
 
-  async function calculate(endpoint: string, payload: unknown) {
+  async function calculate(endpoint: string, payload: unknown): Promise<(ScenarioMap<TR> & { errors?: Record<string, string> }) | null> {
     setIsCalculating(true);
     setGlobalError(null);
     setErrors({ bear: null, base: null, bull: null });
@@ -22,17 +22,15 @@ export function useScenarioValuation<TR>() {
       });
       if (!response.ok) {
         const text = await response.text();
-        // If batch returns errors map, still parse as JSON if possible
         try {
           const json = JSON.parse(text) as { errors?: Record<string, string> };
           if (json.errors) {
             const nextErrors: ScenarioErrors = { bear: json.errors.bear ?? null, base: json.errors.base ?? null, bull: json.errors.bull ?? null };
-            // Try to parse partial success body as batch response if JSON contained bear/base/bull
             const batch = json as unknown as ScenarioMap<TR> & { errors?: Record<string, string> };
             setResults({ bear: (batch as Record<string, unknown>).bear as TR ?? null, base: (batch as Record<string, unknown>).base as TR ?? null, bull: (batch as Record<string, unknown>).bull as TR ?? null });
             setErrors(nextErrors);
             if (!batch.bear && !batch.base && !batch.bull) throw new Error(text || "Unable to calculate scenarios.");
-            return;
+            return batch as ScenarioMap<TR> & { errors?: Record<string, string> };
           }
         } catch {
           // not JSON errors map, fall through
@@ -42,9 +40,11 @@ export function useScenarioValuation<TR>() {
       const data = (await response.json()) as ScenarioMap<TR> & { errors?: Record<string, string> };
       setResults({ bear: data.bear ?? null, base: data.base ?? null, bull: data.bull ?? null });
       setErrors({ bear: data.errors?.bear ?? null, base: data.errors?.base ?? null, bull: data.errors?.bull ?? null });
+      return data;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Unable to calculate scenarios.";
       setGlobalError(msg);
+      return null;
     } finally {
       setIsCalculating(false);
     }
