@@ -51,10 +51,15 @@ export function useScenarioValuation<TR>() {
   }
 
   function reset() {
+    setErrors({ bear: null, base: null, bull: null });
+    setGlobalError(null);
+  }
+
+  function clearResults() {
     setResults({ bear: null, base: null, bull: null });
     setErrors({ bear: null, base: null, bull: null });
     setGlobalError(null);
   }
 
-  return { results, errors, globalError, isCalculating, calculate, reset, setResults, setErrors };
+  return { results, errors, globalError, isCalculating, calculate, reset, clearResults, setResults, setErrors };
 }

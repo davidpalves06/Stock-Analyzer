@@ -26,15 +26,16 @@ export type EditableFieldProps = {
   editable: boolean;
 };
 
-export function EditableField({ label, value, onChange, editable }: EditableFieldProps) {
+export function EditableField({ label, value, onChange, editable, disabled }: EditableFieldProps & { disabled?: boolean }) {
   return (
     <div>
       <label className="text-sm font-medium text-foreground" htmlFor={`valuation-${label.toLowerCase().replaceAll(" ", "-")}`}>{label}</label>
       <input
-        className={`mt-2 min-h-11 w-full rounded-lg border px-3 text-sm text-foreground outline-none ${editable ? "border-input bg-card focus:border-primary focus:ring-2 focus:ring-primary/20" : "border-border bg-muted/50"}`}
+        className={`mt-2 min-h-11 w-full rounded-lg border px-3 text-sm text-foreground outline-none ${editable ? "border-input bg-card focus:border-primary focus:ring-2 focus:ring-primary/20" : "border-border bg-muted/50"} disabled:opacity-60`}
         id={`valuation-${label.toLowerCase().replaceAll(" ", "-")}`}
         onChange={(event) => onChange(event.target.value)}
         readOnly={!editable}
+        disabled={disabled}
         step="any"
         type={editable ? "number" : "text"}
         value={value}

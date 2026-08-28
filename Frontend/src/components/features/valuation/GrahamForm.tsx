@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 
+import { Loader2 } from "lucide-react";
+
 import type { DetailedCompanyResponse, GrahamResponse } from "@/lib/company";
 import { formatCurrency, formatLargeNumbers, formatSignedPercentage } from "@/lib/formatters";
 import { EditableField, numericValue, resultTone, VALUATION_BASE } from "./shared";
@@ -41,7 +43,6 @@ export function GrahamForm({ companyData }: { companyData: DetailedCompanyRespon
     if (!isReady || currentPrice === null || eps === null || bookValuePerShare === null) return;
     setIsCalculating(true);
     setError(null);
-    setResult(null);
     try {
       const response = await fetch(`${VALUATION_BASE}/graham`, {
         method: "POST",
@@ -75,9 +76,9 @@ export function GrahamForm({ companyData }: { companyData: DetailedCompanyRespon
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Values are locked by default and come from the company data.</p>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 items-end">
-            <EditableField editable={isEditingCurrentValues} label="Price" onChange={setPriceInput} value={lockedFields[0][1]} />
-            <EditableField editable={isEditingCurrentValues} label="EPS" onChange={setEpsInput} value={lockedFields[1][1]} />
-            <EditableField editable={isEditingCurrentValues} label="Book value per share" onChange={setBvpsInput} value={lockedFields[2][1]} />
+            <EditableField editable={isEditingCurrentValues} disabled={isCalculating} label="Price" onChange={setPriceInput} value={lockedFields[0][1]} />
+            <EditableField editable={isEditingCurrentValues} disabled={isCalculating} label="EPS" onChange={setEpsInput} value={lockedFields[1][1]} />
+            <EditableField editable={isEditingCurrentValues} disabled={isCalculating} label="Book value per share" onChange={setBvpsInput} value={lockedFields[2][1]} />
           </div>
         </section>
 
@@ -94,35 +95,57 @@ export function GrahamForm({ companyData }: { companyData: DetailedCompanyRespon
       {!isReady ? <p className="text-sm text-muted-foreground" role="status">Calculation requires price, EPS, and book value per share.</p> : null}
       {error ? <p aria-live="polite" className="text-sm text-destructive" role="alert">{error}</p> : null}
 
-      {result ? (
-        <section aria-labelledby="graham-results-title" className="space-y-5 rounded-lg border border-border bg-card p-5">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground" id="graham-results-title">Graham Number result</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Intrinsic value per Benjamin Graham.</p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              ["Current price", formatCurrency(String(result.currentPrice), profile.currency)],
-              ["Graham Number", formatCurrency(String(result.grahamNumber), profile.currency)],
-              ["Upside / downside", formatSignedPercentage(result.upsideDownsidePercentage)],
-            ].map(([label, value]) => (
-              <div className="rounded-md bg-muted/50 p-4" key={label}>
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-                <p className={`mt-2 text-xl font-semibold ${label === "Upside / downside" ? resultTone(result.upsideDownsidePercentage) : "text-foreground"}`}>{value}</p>
+      {(result || isCalculating) ? (
+        <section aria-busy={isCalculating} aria-labelledby="graham-results-title" className={`relative space-y-5 rounded-lg border border-border bg-card p-5 min-h-[260px] transition-opacity duration-200 ${isCalculating && result ? "opacity-60" : "opacity-100"}`}>
+          {isCalculating && result ? (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-card/60 backdrop-blur-[1px] rounded-lg">
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                Calculating…
               </div>
-            ))}
-          </div>
-          <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-            {[
-              ["EPS", formatLargeNumbers(String(result.eps))],
-              ["Book value per share", formatLargeNumbers(String(result.bookValuePerShare))],
-            ].map(([label, value]) => (
-              <div className="flex justify-between gap-4 border-b border-border pb-2" key={label as string}>
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className="font-medium text-foreground">{value}</dd>
+            </div>
+          ) : null}
+          {!result && isCalculating ? (
+            <div className="space-y-4 animate-pulse">
+              <div className="h-6 bg-muted rounded w-1/3" />
+              <div className="h-4 bg-muted rounded w-1/2" />
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="h-20 bg-muted rounded" />
+                <div className="h-20 bg-muted rounded" />
+                <div className="h-20 bg-muted rounded" />
               </div>
-            ))}
-          </dl>
+            </div>
+          ) : result ? (
+            <>
+              <div>
+                <h2 className="text-lg font-semibold text-foreground" id="graham-results-title">Graham Number result</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Intrinsic value per Benjamin Graham.</p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  ["Current price", formatCurrency(String(result.currentPrice), profile.currency)],
+                  ["Graham Number", formatCurrency(String(result.grahamNumber), profile.currency)],
+                  ["Upside / downside", formatSignedPercentage(result.upsideDownsidePercentage)],
+                ].map(([label, value]) => (
+                  <div className="rounded-md bg-muted/50 p-4" key={label}>
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+                    <p className={`mt-2 text-xl font-semibold ${label === "Upside / downside" ? resultTone(result.upsideDownsidePercentage) : "text-foreground"}`}>{value}</p>
+                  </div>
+                ))}
+              </div>
+              <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                {[
+                  ["EPS", formatLargeNumbers(String(result.eps))],
+                  ["Book value per share", formatLargeNumbers(String(result.bookValuePerShare))],
+                ].map(([label, value]) => (
+                  <div className="flex justify-between gap-4 border-b border-border pb-2" key={label as string}>
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="font-medium text-foreground">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          ) : null}
         </section>
       ) : null}
     </form>

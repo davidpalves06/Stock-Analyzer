@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 
+import { Loader2 } from "lucide-react";
+
 import type { DetailedCompanyResponse, MeanPsResponse } from "@/lib/company";
 import { formatCurrency, formatLargeNumbers, formatSignedPercentage } from "@/lib/formatters";
 import { EditableField, numericValue, projectionOptions, resultTone, SCENARIOS, VALUATION_BASE, type Scenario } from "./shared";
@@ -76,9 +78,9 @@ export function MeanPsForm({ companyData }: { companyData: DetailedCompanyRespon
         </div>
         <p className="mt-1 text-sm text-muted-foreground">Values are locked by default and come from the company data. Shared across all scenarios.</p>
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 items-end">
-          <EditableField editable={isEditingCurrentValues} label="Price" onChange={setPriceInput} value={lockedFields[0][1]} />
-          <EditableField editable={isEditingCurrentValues} label="Revenue" onChange={setRevenueInput} value={lockedFields[1][1]} />
-          <EditableField editable={isEditingCurrentValues} label="Shares outstanding" onChange={setSharesOutstandingInput} value={lockedFields[2][1]} />
+          <EditableField disabled={isCalculating} editable={isEditingCurrentValues} label="Price" onChange={setPriceInput} value={lockedFields[0][1]} />
+          <EditableField disabled={isCalculating} editable={isEditingCurrentValues} label="Revenue" onChange={setRevenueInput} value={lockedFields[1][1]} />
+          <EditableField disabled={isCalculating} editable={isEditingCurrentValues} label="Shares outstanding" onChange={setSharesOutstandingInput} value={lockedFields[2][1]} />
           <EditableField editable={false} label="Current P/S" onChange={() => {}} value={lockedFields[3][1]} />
         </div>
       </section>
@@ -87,7 +89,7 @@ export function MeanPsForm({ companyData }: { companyData: DetailedCompanyRespon
         <h2 className="text-lg font-semibold text-foreground" id="meanps-assumptions-title">Projection assumptions — Bear / Base / Bull</h2>
         <div className="mt-4 max-w-xs">
           <label className="text-sm font-medium text-foreground" htmlFor="projection-years-meanps">Years to project (shared)</label>
-          <select className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="projection-years-meanps" onChange={(event) => setYears(Number(event.target.value))} value={years}>
+          <select disabled={isCalculating} className="disabled:opacity-60 mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="projection-years-meanps" onChange={(event) => setYears(Number(event.target.value))} value={years}>
             {projectionOptions.map((option) => <option key={option} value={option}>{option} years</option>)}
           </select>
         </div>
@@ -97,15 +99,15 @@ export function MeanPsForm({ companyData }: { companyData: DetailedCompanyRespon
               <ScenarioColumnHeader scenario={scenario} />
               <div>
                 <label className="text-sm font-medium text-foreground" htmlFor={`meanps-${scenario}-growth`}>Revenue growth rate (%)</label>
-                <input id={`meanps-${scenario}-growth`} className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" onChange={(e) => updateAssumption(scenario, "revenueGrowthRate", e.target.value)} step="0.01" type="number" value={assumptions[scenario].revenueGrowthRate} />
+                <input disabled={isCalculating} id={`meanps-${scenario}-growth`} className="disabled:opacity-60 mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" onChange={(e) => updateAssumption(scenario, "revenueGrowthRate", e.target.value)} step="0.01" type="number" value={assumptions[scenario].revenueGrowthRate} />
               </div>
               <div>
                 <label className="text-sm font-medium text-foreground" htmlFor={`meanps-${scenario}-multiple`}>Expected P/S multiple</label>
-                <input id={`meanps-${scenario}-multiple`} className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" onChange={(e) => updateAssumption(scenario, "expectedPsMultiple", e.target.value)} step="0.01" type="number" value={assumptions[scenario].expectedPsMultiple} />
+                <input disabled={isCalculating} id={`meanps-${scenario}-multiple`} className="disabled:opacity-60 mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" onChange={(e) => updateAssumption(scenario, "expectedPsMultiple", e.target.value)} step="0.01" type="number" value={assumptions[scenario].expectedPsMultiple} />
               </div>
               <div>
                 <label className="text-sm font-medium text-foreground" htmlFor={`meanps-${scenario}-shares`}>Number of shares growth (%)</label>
-                <input id={`meanps-${scenario}-shares`} className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" onChange={(e) => updateAssumption(scenario, "sharesGrowth", e.target.value)} step="0.01" type="number" value={assumptions[scenario].sharesGrowth} />
+                <input disabled={isCalculating} id={`meanps-${scenario}-shares`} className="disabled:opacity-60 mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" onChange={(e) => updateAssumption(scenario, "sharesGrowth", e.target.value)} step="0.01" type="number" value={assumptions[scenario].sharesGrowth} />
               </div>
               <ScenarioError message={errors[scenario]} />
             </div>
@@ -121,9 +123,33 @@ export function MeanPsForm({ companyData }: { companyData: DetailedCompanyRespon
       {!isReady ? <p className="text-sm text-muted-foreground" role="status">Calculation requires price, revenue, and shares outstanding.</p> : null}
       {globalError ? <p aria-live="polite" className="text-sm text-destructive" role="alert">{globalError}</p> : null}
 
-      {hasResult ? (
-        <section aria-labelledby="meanps-results-title" className="space-y-5 rounded-lg border border-border bg-card p-5">
-          <div>
+      {(hasResult || isCalculating) ? (
+        <section aria-busy={isCalculating} aria-labelledby="meanps-results-title" className={`relative space-y-5 rounded-lg border border-border bg-card p-5 min-h-[360px] transition-opacity duration-200 ${isCalculating && hasResult ? "opacity-60" : "opacity-100"}`}>          {isCalculating && hasResult ? (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-card/60 backdrop-blur-[1px] rounded-lg">
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                Calculating…
+              </div>
+            </div>
+          ) : null}
+          {!hasResult && isCalculating ? (
+            <div className="space-y-4 animate-pulse">
+              <div className="h-6 bg-muted rounded w-1/3" />
+              <div className="h-4 bg-muted rounded w-1/2" />
+              <div className="grid gap-4 md:grid-cols-3">
+                {SCENARIOS.map((s) => (
+                  <div key={s} className="rounded-md bg-muted/50 p-4 space-y-3">
+                    <div className="h-4 bg-muted rounded w-1/3" />
+                    <div className="h-5 bg-muted rounded w-2/3" />
+                    <div className="h-4 bg-muted rounded w-1/2" />
+                    <div className="h-4 bg-muted rounded w-3/4" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+<div>
             <h2 className="text-lg font-semibold text-foreground" id="meanps-results-title">Mean P/S — Bear / Base / Bull</h2>
             <p className="mt-1 text-sm text-muted-foreground">Undiscounted exit-multiple valuation on sales.</p>
           </div>
@@ -143,6 +169,8 @@ export function MeanPsForm({ companyData }: { companyData: DetailedCompanyRespon
               );
             })}
           </div>
+            </>
+          )}
         </section>
       ) : null}
     </form>

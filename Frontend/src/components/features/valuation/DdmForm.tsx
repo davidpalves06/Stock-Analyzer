@@ -1,3 +1,5 @@
+import { Loader2 } from "lucide-react";
+
 import { useMemo, useState } from "react";
 
 import type { DDMResponse, DetailedCompanyResponse } from "@/lib/company";
@@ -66,8 +68,8 @@ export function DdmForm({ companyData }: { companyData: DetailedCompanyResponse 
         </div>
         <p className="mt-1 text-sm text-muted-foreground">Values are locked by default and come from the company data. Shared across all scenarios.</p>
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 items-end">
-          <EditableField editable={isEditingCurrentValues} label="Price" onChange={setPriceInput} value={lockedFields[0][1]} />
-          <EditableField editable={isEditingCurrentValues} label="Dividend per share" onChange={setDividendInput} value={lockedFields[1][1]} />
+          <EditableField disabled={isCalculating} editable={isEditingCurrentValues} label="Price" onChange={setPriceInput} value={lockedFields[0][1]} />
+          <EditableField disabled={isCalculating} editable={isEditingCurrentValues} label="Dividend per share" onChange={setDividendInput} value={lockedFields[1][1]} />
           <EditableField editable={false} label="Dividend yield" onChange={() => {}} value={lockedFields[2][1]} />
         </div>
       </section>
@@ -76,7 +78,7 @@ export function DdmForm({ companyData }: { companyData: DetailedCompanyResponse 
         <h2 className="text-lg font-semibold text-foreground" id="ddm-assumptions-title">Projection assumptions — Bear / Base / Bull</h2>
         <div className="mt-4 max-w-xs">
           <label className="text-sm font-medium text-foreground" htmlFor="discount-rate-ddm">Discount rate (%) (shared)</label>
-          <input className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="discount-rate-ddm" onChange={(event) => setDiscountRate(event.target.value)} step="0.01" type="number" value={discountRate} />
+          <input disabled={isCalculating} className="disabled:opacity-60 mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" id="discount-rate-ddm" onChange={(event) => setDiscountRate(event.target.value)} step="0.01" type="number" value={discountRate} />
         </div>
         <div className="mt-6 grid gap-6 md:grid-cols-3">
           {SCENARIOS.map((scenario) => (
@@ -84,7 +86,7 @@ export function DdmForm({ companyData }: { companyData: DetailedCompanyResponse 
               <ScenarioColumnHeader scenario={scenario} />
               <div>
                 <label className="text-sm font-medium text-foreground" htmlFor={`ddm-${scenario}-div-growth`}>Dividend growth rate (%)</label>
-                <input id={`ddm-${scenario}-div-growth`} className="mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" onChange={(e) => updateAssumption(scenario, "dividendGrowthRate", e.target.value)} step="0.01" type="number" value={assumptions[scenario].dividendGrowthRate} />
+                <input disabled={isCalculating} id={`ddm-${scenario}-div-growth`} className="disabled:opacity-60 mt-2 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" onChange={(e) => updateAssumption(scenario, "dividendGrowthRate", e.target.value)} step="0.01" type="number" value={assumptions[scenario].dividendGrowthRate} />
               </div>
               <ScenarioError message={errors[scenario]} />
             </div>
@@ -100,9 +102,33 @@ export function DdmForm({ companyData }: { companyData: DetailedCompanyResponse 
       {!isReady ? <p className="text-sm text-muted-foreground" role="status">Calculation requires price and dividend per share.</p> : null}
       {globalError ? <p aria-live="polite" className="text-sm text-destructive" role="alert">{globalError}</p> : null}
 
-      {hasResult ? (
-        <section aria-labelledby="ddm-results-title" className="space-y-5 rounded-lg border border-border bg-card p-5">
-          <div>
+      {(hasResult || isCalculating) ? (
+        <section aria-busy={isCalculating} aria-labelledby="ddm-results-title" className={`relative space-y-5 rounded-lg border border-border bg-card p-5 min-h-[360px] transition-opacity duration-200 ${isCalculating && hasResult ? "opacity-60" : "opacity-100"}`}>          {isCalculating && hasResult ? (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-card/60 backdrop-blur-[1px] rounded-lg">
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                Calculating…
+              </div>
+            </div>
+          ) : null}
+          {!hasResult && isCalculating ? (
+            <div className="space-y-4 animate-pulse">
+              <div className="h-6 bg-muted rounded w-1/3" />
+              <div className="h-4 bg-muted rounded w-1/2" />
+              <div className="grid gap-4 md:grid-cols-3">
+                {SCENARIOS.map((s) => (
+                  <div key={s} className="rounded-md bg-muted/50 p-4 space-y-3">
+                    <div className="h-4 bg-muted rounded w-1/3" />
+                    <div className="h-5 bg-muted rounded w-2/3" />
+                    <div className="h-4 bg-muted rounded w-1/2" />
+                    <div className="h-4 bg-muted rounded w-3/4" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+<div>
             <h2 className="text-lg font-semibold text-foreground" id="ddm-results-title">DDM — Bear / Base / Bull</h2>
             <p className="mt-1 text-sm text-muted-foreground">Single-stage dividend discount model.</p>
           </div>
@@ -122,6 +148,8 @@ export function DdmForm({ companyData }: { companyData: DetailedCompanyResponse 
               );
             })}
           </div>
+            </>
+          )}
         </section>
       ) : null}
     </form>
