@@ -8,7 +8,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
 	"StockAnalyzer/internal/model"
@@ -27,7 +26,7 @@ type UserReader interface {
 
 // LastLoginUpdater records the timestamp of a successful login.
 type LastLoginUpdater interface {
-	UpdateLastLogin(ctx context.Context, id uuid.UUID, lastLoginAt time.Time) error
+	UpdateLastLogin(ctx context.Context, id int64, lastLoginAt time.Time) error
 }
 
 // UserStore provides the persistence operations required by authentication.
@@ -135,7 +134,7 @@ func (service *AuthenticationService) Login(ctx context.Context, identifier, pas
 	return user, nil
 }
 
-func (service *AuthenticationService) recordLastLogin(id uuid.UUID) {
+func (service *AuthenticationService) recordLastLogin(id int64) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

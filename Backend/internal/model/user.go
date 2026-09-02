@@ -2,14 +2,12 @@ package model
 
 import (
 	"time"
-
-	"github.com/google/uuid"
 )
 
 // User represents a user persisted in the users table.
 // Password contains the stored password hash and is never serialized to JSON.
 type User struct {
-	ID          uuid.UUID  `json:"id"`
+	ID          int64      `json:"id"`
 	Username    string     `json:"username"`
 	Email       string     `json:"email"`
 	Password    string     `json:"-"`

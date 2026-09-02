@@ -18,7 +18,7 @@ func TestNewHTTPHandlerComposesDomainHandlers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewManager returned error: %v", err)
 	}
-	session, err := tokens.CreateSession("alice", "alice@example.com")
+	session, err := tokens.CreateSession(1, "alice", "alice@example.com")
 	if err != nil {
 		t.Fatalf("CreateSession returned error: %v", err)
 	}
@@ -30,7 +30,7 @@ func TestNewHTTPHandlerComposesDomainHandlers(t *testing.T) {
 	if recording.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", recording.Code, http.StatusBadRequest)
 	}
-	if recording.Header().Get("Access-Control-Allow-Origin") != "*" {
+	if recording.Header().Get("Access-Control-Allow-Origin") != "http://localhost:5173" {
 		t.Fatal("expected CORS middleware to be installed")
 	}
 }

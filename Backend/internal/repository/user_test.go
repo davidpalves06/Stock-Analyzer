@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -44,11 +43,11 @@ func (row fakeRow) Scan(dest ...any) error {
 	modifiedAt := createdAt.Add(time.Hour)
 	deletedAt := (*time.Time)(nil)
 	lastLoginAt := (*time.Time)(nil)
-	values := []any{uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), "alice", "alice@example.com", "bcrypt-hash", createdAt, modifiedAt, false, deletedAt, lastLoginAt}
+	values := []any{int64(1), "alice", "alice@example.com", "bcrypt-hash", createdAt, modifiedAt, false, deletedAt, lastLoginAt}
 	for index := range dest {
 		switch value := dest[index].(type) {
-		case *uuid.UUID:
-			*value = values[index].(uuid.UUID)
+		case *int64:
+			*value = values[index].(int64)
 		case *string:
 			*value = values[index].(string)
 		case *time.Time:
@@ -97,11 +96,11 @@ func TestCreateUser(t *testing.T) {
 		t.Fatalf("Create returned error: %v", err)
 	}
 	assertUser(t, user)
-	if !strings.Contains(fake.query, "INSERT INTO users") || fake.args[1] != "alice" || fake.args[2] != "alice@example.com" || fake.args[3] != "bcrypt-hash" {
+	if !strings.Contains(fake.query, "INSERT INTO users") || fake.args[0] != "alice" || fake.args[1] != "alice@example.com" || fake.args[2] != "bcrypt-hash" {
 		t.Fatalf("unexpected insert query: %q args=%v", fake.query, fake.args)
 	}
-	if _, ok := fake.args[0].(uuid.UUID); !ok {
-		t.Fatalf("expected uuid argument, got %T", fake.args[0])
+	if strings.Contains(fake.query, "INSERT INTO users (id") {
+		t.Fatalf("insert should not include id for BIGSERIAL")
 	}
 }
 
@@ -174,7 +173,7 @@ func TestGetUserErrors(t *testing.T) {
 func TestUpdateLastLogin(t *testing.T) {
 	fake := &fakeQueryRower{}
 	repository, _ := NewUserRepository(fake)
-	id := uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
+	id := int64(1)
 	lastLoginAt := time.Date(2026, time.January, 2, 15, 30, 0, 0, time.UTC)
 
 	if err := repository.UpdateLastLogin(context.Background(), id, lastLoginAt); err != nil {
@@ -187,7 +186,7 @@ func TestUpdateLastLogin(t *testing.T) {
 
 func assertUser(t *testing.T, user model.User) {
 	t.Helper()
-	if user.ID != uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8") || user.Username != "alice" || user.Email != "alice@example.com" || user.Password != "bcrypt-hash" || user.Deleted || user.DeletedAt != nil {
+	if user.ID != 1 || user.Username != "alice" || user.Email != "alice@example.com" || user.Password != "bcrypt-hash" || user.Deleted || user.DeletedAt != nil {
 		t.Fatalf("unexpected user: %+v", user)
 	}
 }

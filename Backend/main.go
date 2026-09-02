@@ -84,12 +84,6 @@ func initializeDependencies(cfg *config.Config) (*application, error) {
 		_ = databaseConnection.Close()
 		return nil, fmt.Errorf("initialize authentication service: %w", err)
 	}
-
-	companyHTTPHandler, err := companyhandler.NewHandler(companyService, service.NewValuationService())
-	if err != nil {
-		_ = databaseConnection.Close()
-		return nil, fmt.Errorf("initialize company handler: %w", err)
-	}
 	tokenManager, err := token.NewManager(cfg.JWT.Secret, cfg.JWT.AccessTTL, cfg.JWT.RefreshTTL)
 	if err != nil {
 		_ = databaseConnection.Close()
@@ -99,6 +93,16 @@ func initializeDependencies(cfg *config.Config) (*application, error) {
 	if err != nil {
 		_ = databaseConnection.Close()
 		return nil, fmt.Errorf("initialize authentication handler: %w", err)
+	}
+	valuationRepository, err := repository.NewValuationRepository(databaseConnection.Pool())
+	if err != nil {
+		_ = databaseConnection.Close()
+		return nil, fmt.Errorf("initialize valuation repository: %w", err)
+	}
+	companyHTTPHandler, err := companyhandler.NewHandlerWithPersistence(companyService, service.NewValuationService(), valuationRepository, tokenManager)
+	if err != nil {
+		_ = databaseConnection.Close()
+		return nil, fmt.Errorf("initialize company handler: %w", err)
 	}
 
 	return &application{
@@ -129,6 +133,8 @@ func newHTTPHandler(companyRoutes, authenticationRoutes http.Handler, tokens mid
 	rootMux.Handle("/company/", companyRoutes)
 	rootMux.Handle("/tradable-companies", companyRoutes)
 	rootMux.Handle("/valuation-models/", companyRoutes)
+	rootMux.Handle("/valuations", companyRoutes)
+	rootMux.Handle("/valuations/", companyRoutes)
 	rootMux.Handle("/auth/", authenticationRoutes)
 	rootMux.Handle("/profile/", authenticationRoutes)
 

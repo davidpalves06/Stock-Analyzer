@@ -19,7 +19,7 @@ func TestCORSMiddleware(t *testing.T) {
 	if recording.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d", recording.Code, http.StatusCreated)
 	}
-	if recording.Header().Get("Access-Control-Allow-Origin") != "*" {
+	if recording.Header().Get("Access-Control-Allow-Origin") != "http://localhost:5173" {
 		t.Fatalf("missing CORS origin header")
 	}
 }

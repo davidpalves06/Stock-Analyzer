@@ -20,7 +20,7 @@ type Handler struct {
 
 // TokenGenerator signs and validates authentication tokens.
 type TokenGenerator interface {
-	CreateSession(username, email string) (token.Session, error)
+	CreateSession(userID int64, username, email string) (token.Session, error)
 	ParseRefreshToken(raw string) (token.Claims, error)
 }
 
@@ -91,7 +91,7 @@ func (handler *Handler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (handler *Handler) authenticate(w http.ResponseWriter, user model.User) {
-	session, err := handler.tokens.CreateSession(user.Username, user.Email)
+	session, err := handler.tokens.CreateSession(user.ID, user.Username, user.Email)
 	if err != nil {
 		return
 	}
@@ -109,7 +109,7 @@ func (handler *Handler) RefreshHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid token", http.StatusUnauthorized)
 		return
 	}
-	session, err := handler.tokens.CreateSession(claims.Username, claims.Email)
+	session, err := handler.tokens.CreateSession(claims.UserID, claims.Username, claims.Email)
 	if err != nil {
 		http.Error(w, "failed to refresh tokens", http.StatusInternalServerError)
 		return
