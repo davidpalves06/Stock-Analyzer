@@ -18,7 +18,7 @@ func TestNewHTTPHandlerComposesDomainHandlers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewManager returned error: %v", err)
 	}
-	session, err := tokens.CreateSession("alice", "alice@example.com")
+	session, err := tokens.CreateSession(1, "alice", "alice@example.com")
 	if err != nil {
 		t.Fatalf("CreateSession returned error: %v", err)
 	}

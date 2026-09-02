@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
 	"StockAnalyzer/internal/model"
@@ -18,7 +17,7 @@ type fakeUserCreator struct {
 	user       model.User
 	err        error
 	input      model.User
-	lastLogins chan uuid.UUID
+	lastLogins chan int64
 }
 
 func (creator *fakeUserCreator) CreateUser(_ context.Context, user model.User) (model.User, error) {
@@ -26,13 +25,13 @@ func (creator *fakeUserCreator) CreateUser(_ context.Context, user model.User) (
 	if creator.err != nil {
 		return model.User{}, creator.err
 	}
-	if creator.user.ID == uuid.Nil {
+	if creator.user.ID == 0 {
 		creator.user = user
 	}
 	return creator.user, nil
 }
 
-func (creator *fakeUserCreator) UpdateLastLogin(_ context.Context, id uuid.UUID, _ time.Time) error {
+func (creator *fakeUserCreator) UpdateLastLogin(_ context.Context, id int64, _ time.Time) error {
 	if creator.lastLogins != nil {
 		creator.lastLogins <- id
 	}
@@ -71,7 +70,7 @@ func TestNewAuthenticationServiceRequiresCreator(t *testing.T) {
 }
 
 func TestRegisterHashesPassword(t *testing.T) {
-	creator := &fakeUserCreator{user: model.User{ID: uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), Username: "alice123", Email: "alice@example.com"}}
+	creator := &fakeUserCreator{user: model.User{ID: 1, Username: "alice123", Email: "alice@example.com"}}
 	service, err := NewAuthenticationService(creator)
 	if err != nil {
 		t.Fatalf("NewAuthenticationService returned error: %v", err)
@@ -143,8 +142,8 @@ func TestLogin(t *testing.T) {
 		t.Fatalf("GenerateFromPassword returned error: %v", err)
 	}
 	creator := &fakeUserCreator{
-		user:       model.User{ID: uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), Username: "alice", Email: "alice@example.com", Password: string(hash)},
-		lastLogins: make(chan uuid.UUID, 1),
+		user:       model.User{ID: 1, Username: "alice", Email: "alice@example.com", Password: string(hash)},
+		lastLogins: make(chan int64, 1),
 	}
 	service, _ := NewAuthenticationService(creator)
 	user, err := service.Login(context.Background(), "alice", "Secret1")
@@ -181,10 +180,10 @@ func TestLogin(t *testing.T) {
 }
 
 func TestRecordLoginResolvesUserAndRecordsAsync(t *testing.T) {
-	userID := uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
+	userID := int64(1)
 	creator := &fakeUserCreator{
 		user:       model.User{ID: userID, Email: "alice@example.com"},
-		lastLogins: make(chan uuid.UUID, 1),
+		lastLogins: make(chan int64, 1),
 	}
 	service, err := NewAuthenticationService(creator)
 	if err != nil {
@@ -206,7 +205,7 @@ func TestRecordLoginResolvesUserAndRecordsAsync(t *testing.T) {
 func TestRecordLoginIgnoresUnknownUsers(t *testing.T) {
 	creator := &fakeUserCreator{
 		err:        repository.ErrUserNotFound,
-		lastLogins: make(chan uuid.UUID, 1),
+		lastLogins: make(chan int64, 1),
 	}
 	service, err := NewAuthenticationService(creator)
 	if err != nil {

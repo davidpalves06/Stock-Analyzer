@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
 	"StockAnalyzer/internal/model"
@@ -19,18 +18,18 @@ import (
 )
 
 type fakeUserStore struct {
-	lastLogins chan uuid.UUID
+	lastLogins chan int64
 }
 
 func (fakeUserStore) CreateUser(_ context.Context, user model.User) (model.User, error) {
-	user.ID = uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
+	user.ID = 1
 	return user, nil
 }
 
 func (store fakeUserStore) GetByUsername(_ context.Context, username string) (model.User, error) {
 	hash, _ := bcrypt.GenerateFromPassword([]byte("Secret1"), bcrypt.DefaultCost)
 	return model.User{
-		ID:       uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"),
+		ID:       1,
 		Username: username,
 		Email:    "user@example.com",
 		Password: string(hash),
@@ -42,7 +41,7 @@ func (fakeUserStore) GetByIdentifier(_ context.Context, identifier string) (mode
 	return model.User{Username: "alice", Email: "user@example.com", Password: string(hash)}, nil
 }
 
-func (store fakeUserStore) UpdateLastLogin(_ context.Context, id uuid.UUID, _ time.Time) error {
+func (store fakeUserStore) UpdateLastLogin(_ context.Context, id int64, _ time.Time) error {
 	if store.lastLogins != nil {
 		store.lastLogins <- id
 	}
@@ -63,7 +62,7 @@ func (failingUserStore) GetByIdentifier(context.Context, string) (model.User, er
 	return model.User{}, errors.New("database unavailable")
 }
 
-func (failingUserStore) UpdateLastLogin(context.Context, uuid.UUID, time.Time) error {
+func (failingUserStore) UpdateLastLogin(context.Context, int64, time.Time) error {
 	return errors.New("database unavailable")
 }
 
@@ -73,7 +72,7 @@ type fakeTokenGenerator struct {
 	err           error
 }
 
-func (generator fakeTokenGenerator) CreateSession(username, email string) (token.Session, error) {
+func (generator fakeTokenGenerator) CreateSession(userID int64, username, email string) (token.Session, error) {
 	if generator.err != nil {
 		return token.Session{}, generator.err
 	}
@@ -180,9 +179,9 @@ func TestAuthenticationSetsHttpOnlyCookies(t *testing.T) {
 }
 
 func TestRefreshHandlerRotatesCookies(t *testing.T) {
-	store := fakeUserStore{lastLogins: make(chan uuid.UUID, 1)}
+	store := fakeUserStore{lastLogins: make(chan int64, 1)}
 	tokens := fakeTokenGenerator{
-		refreshClaims: token.Claims{Type: token.RefreshType, Username: "alice", Email: "alice@example.com"},
+		refreshClaims: token.Claims{Type: token.RefreshType, UserID: 1, Username: "alice", Email: "alice@example.com"},
 		session:       token.Session{AccessToken: "new-access", RefreshToken: "new-refresh", AccessMaxAge: 900, RefreshMaxAge: 604800},
 	}
 	handler := newTestHandler(store, tokens)
@@ -215,9 +214,9 @@ func TestRefreshHandlerRotatesCookies(t *testing.T) {
 
 	select {
 	case id := <-store.lastLogins:
-		wantID := uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
+		wantID := int64(1)
 		if id != wantID {
-			t.Fatalf("recorded last login for %s, want %s", id, wantID)
+			t.Fatalf("recorded last login for %d, want %d", id, wantID)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("last login was not recorded")

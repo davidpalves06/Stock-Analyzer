@@ -26,7 +26,7 @@ func TestCreateSessionIssuesAccessAndRefreshTokens(t *testing.T) {
 		t.Fatalf("NewManager returned error: %v", err)
 	}
 
-	session, err := manager.CreateSession("alice", "alice@example.com")
+	session, err := manager.CreateSession(1, "alice", "alice@example.com")
 	if err != nil {
 		t.Fatalf("CreateSession returned error: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestCreateSessionIssuesAccessAndRefreshTokens(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Parse returned error: %v", err)
 			}
-			if claims.Username != "alice" || claims.Email != "alice@example.com" {
+			if claims.UserID != 1 || claims.Username != "alice" || claims.Email != "alice@example.com" {
 				t.Fatalf("unexpected claims: %+v", claims)
 			}
 		})
@@ -58,7 +58,7 @@ func TestCreateSessionIssuesAccessAndRefreshTokens(t *testing.T) {
 
 func TestAccessTokenExpiresBeforeRefreshToken(t *testing.T) {
 	manager, _ := NewManager("secret", 15*time.Minute, 24*time.Hour)
-	session, err := manager.CreateSession("alice", "alice@example.com")
+	session, err := manager.CreateSession(1, "alice", "alice@example.com")
 	if err != nil {
 		t.Fatalf("CreateSession returned error: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestAccessTokenExpiresBeforeRefreshToken(t *testing.T) {
 
 func TestTokensAreTyped(t *testing.T) {
 	manager, _ := NewManager("secret", 15*time.Minute, 24*time.Hour)
-	session, err := manager.CreateSession("alice", "alice@example.com")
+	session, err := manager.CreateSession(1, "alice", "alice@example.com")
 	if err != nil {
 		t.Fatalf("CreateSession returned error: %v", err)
 	}
@@ -109,7 +109,7 @@ func TestTokensAreTyped(t *testing.T) {
 
 func TestParseRejectsWrongSecret(t *testing.T) {
 	manager, _ := NewManager("secret", 15*time.Minute, 24*time.Hour)
-	session, err := manager.CreateSession("alice", "alice@example.com")
+	session, err := manager.CreateSession(1, "alice", "alice@example.com")
 	if err != nil {
 		t.Fatalf("CreateSession returned error: %v", err)
 	}
@@ -123,6 +123,7 @@ func TestParseRejectsWrongSecret(t *testing.T) {
 func TestParseRejectsExpiredToken(t *testing.T) {
 	manager, _ := NewManager("secret", 15*time.Minute, 24*time.Hour)
 	raw, err := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
+		UserID:   1,
 		Username: "alice",
 		Email:    "alice@example.com",
 		RegisteredClaims: jwt.RegisteredClaims{

@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { DDMResponse, DetailedCompanyResponse } from "@/lib/company";
 import { formatCurrency, formatLargeNumbers, formatPercentage, formatSignedPercentage } from "@/lib/formatters";
+import { useAuth } from "@/lib/auth-context";
 import { EditableField, numericValue, resultTone, SCENARIOS, VALUATION_BASE, type Scenario } from "./shared";
-import { loadPersisted, savePersisted, valuationStorageKey } from "@/lib/storage";
+import { loadPersisted, loadPersistedWithBackend, savePersisted, valuationStorageKey } from "@/lib/storage";
 import { ScenarioColumnHeader, ScenarioError } from "./ScenarioLayout";
 import { useScenarioValuation } from "./useScenarioValuation";
 
@@ -31,20 +32,36 @@ export function DdmForm({ companyData }: { companyData: DetailedCompanyResponse 
   const ticker = companyData.profile.symbol.toUpperCase();
   const storageKey = valuationStorageKey(ticker, "ddm");
   const [hasHydrated, setHasHydrated] = useState(false);
+  const { status } = useAuth();
+  const isAuthed = status === "authenticated";
 
   useEffect(() => {
-    const persisted = loadPersisted(storageKey);
+    let cancelled = false;
+    async function hydrate() {
+      let persisted = null as ReturnType<typeof loadPersisted>;
+      if (isAuthed) {
+        persisted = await loadPersistedWithBackend(storageKey, ticker, "ddm");
+      }
+      if (!persisted) persisted = loadPersisted(storageKey);
     if (!persisted || !persisted.shared || !persisted.assumptions) return;
     try {
       const shared = persisted.shared as Record<string, unknown>;
-      if (typeof shared.discountRate === "string") setDiscountRate(shared.discountRate);
-      const a = persisted.assumptions as Record<Scenario, DdmAssumption>;
-      if (a.bear && a.base && a.bull && typeof a.bear.dividendGrowthRate === "string") {
-        setAssumptions(a as Record<Scenario, DdmAssumption>);
+      if (shared.discountRate !== undefined) setDiscountRate(String(shared.discountRate));
+      const a = persisted.assumptions as Record<Scenario, any>;
+      if (a.bear && a.base && a.bull && a.bear.dividendGrowthRate !== undefined) {
+        const toStr = (v: unknown) => String(v);
+        setAssumptions({
+          bear: { dividendGrowthRate: toStr(a.bear.dividendGrowthRate) },
+          base: { dividendGrowthRate: toStr(a.base.dividendGrowthRate) },
+          bull: { dividendGrowthRate: toStr(a.bull.dividendGrowthRate) },
+        });
       }
-      setHasHydrated(true);
+      if (!cancelled) setHasHydrated(true);
     } catch {}
-  }, [storageKey]);
+    }
+    void hydrate();
+    return () => { cancelled = true; };
+  }, [storageKey, isAuthed, ticker]);
 
   const currentPrice = numericValue(priceInput);
   const dividendPerShare = numericValue(dividendInput);
@@ -73,7 +90,7 @@ export function DdmForm({ companyData }: { companyData: DetailedCompanyResponse 
       dividendGrowthRate: numericValue(a.dividendGrowthRate) ?? 0,
       discountRate: sharedDiscountRate,
     });
-    const data = await calculate(`${VALUATION_BASE}/ddm/scenarios`, { bear: build(assumptions.bear), base: build(assumptions.base), bull: build(assumptions.bull) });
+    const data = await calculate(`${VALUATION_BASE}/ddm/scenarios?ticker=${encodeURIComponent(ticker)}`, { bear: build(assumptions.bear), base: build(assumptions.base), bull: build(assumptions.bull) });
     if (data && (data.bear || data.base || data.bull)) {
       savePersisted(storageKey, {
         v: 1,

@@ -4,8 +4,9 @@ import { Loader2 } from "lucide-react";
 
 import type { DetailedCompanyResponse, MeanPbResponse } from "@/lib/company";
 import { formatCurrency, formatLargeNumbers, formatSignedPercentage } from "@/lib/formatters";
+import { useAuth } from "@/lib/auth-context";
 import { EditableField, numericValue, projectionOptions, resultTone, SCENARIOS, VALUATION_BASE, type Scenario } from "./shared";
-import { loadPersisted, savePersisted, valuationStorageKey } from "@/lib/storage";
+import { loadPersisted, loadPersistedWithBackend, savePersisted, valuationStorageKey } from "@/lib/storage";
 import { ScenarioColumnHeader, ScenarioError } from "./ScenarioLayout";
 import { useScenarioValuation } from "./useScenarioValuation";
 
@@ -41,20 +42,36 @@ export function MeanPbForm({ companyData }: { companyData: DetailedCompanyRespon
   const ticker = companyData.profile.symbol.toUpperCase();
   const storageKey = valuationStorageKey(ticker, "mean-pb");
   const [hasHydrated, setHasHydrated] = useState(false);
+  const { status } = useAuth();
+  const isAuthed = status === "authenticated";
 
   useEffect(() => {
-    const persisted = loadPersisted(storageKey);
+    let cancelled = false;
+    async function hydrate() {
+      let persisted = null as ReturnType<typeof loadPersisted>;
+      if (isAuthed) {
+        persisted = await loadPersistedWithBackend(storageKey, ticker, "mean-pb");
+      }
+      if (!persisted) persisted = loadPersisted(storageKey);
     if (!persisted || !persisted.shared || !persisted.assumptions) return;
     try {
       const shared = persisted.shared as Record<string, unknown>;
-      if (typeof shared.years === "number" && (projectionOptions as readonly number[]).includes(shared.years)) setYears(shared.years);
-      const a = persisted.assumptions as Record<Scenario, MeanPbAssumption>;
-      if (a.bear && a.base && a.bull && typeof a.bear.bookGrowthRate === "string" && typeof a.bear.expectedPbMultiple === "string") {
-        setAssumptions(a as Record<Scenario, MeanPbAssumption>);
+      if (shared.years !== undefined) { const y = Number(shared.years); if ((projectionOptions as readonly number[]).includes(y)) setYears(y); }
+      const a = persisted.assumptions as Record<Scenario, any>;
+      if (a.bear && a.base && a.bull && a.bear.bookGrowthRate !== undefined) {
+        const toStr = (v: unknown) => String(v);
+        setAssumptions({
+          bear: { bookGrowthRate: toStr(a.bear.bookGrowthRate), expectedPbMultiple: toStr(a.bear.expectedPbMultiple) },
+          base: { bookGrowthRate: toStr(a.base.bookGrowthRate), expectedPbMultiple: toStr(a.base.expectedPbMultiple) },
+          bull: { bookGrowthRate: toStr(a.bull.bookGrowthRate), expectedPbMultiple: toStr(a.bull.expectedPbMultiple) },
+        });
       }
-      setHasHydrated(true);
+      if (!cancelled) setHasHydrated(true);
     } catch {}
-  }, [storageKey]);
+    }
+    void hydrate();
+    return () => { cancelled = true; };
+  }, [storageKey, isAuthed, ticker]);
 
   const currentPrice = numericValue(priceInput);
   const bookValuePerShare = numericValue(bvpsInput);
@@ -84,7 +101,7 @@ export function MeanPbForm({ companyData }: { companyData: DetailedCompanyRespon
       yearsToProject: years,
       expectedPbMultiple: numericValue(a.expectedPbMultiple) ?? 0,
     });
-    const data = await calculate(`${VALUATION_BASE}/mean-pb/scenarios`, { bear: build(assumptions.bear), base: build(assumptions.base), bull: build(assumptions.bull) });
+    const data = await calculate(`${VALUATION_BASE}/mean-pb/scenarios?ticker=${encodeURIComponent(ticker)}`, { bear: build(assumptions.bear), base: build(assumptions.base), bull: build(assumptions.bull) });
     if (data && (data.bear || data.base || data.bull)) {
       savePersisted(storageKey, {
         v: 1,

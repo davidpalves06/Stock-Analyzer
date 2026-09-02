@@ -4,8 +4,9 @@ import { Loader2 } from "lucide-react";
 
 import type { DetailedCompanyResponse, ResidualIncomeResponse } from "@/lib/company";
 import { formatCurrency, formatLargeNumbers, formatSignedPercentage } from "@/lib/formatters";
+import { useAuth } from "@/lib/auth-context";
 import { EditableField, numericValue, projectionOptions, resultTone, SCENARIOS, VALUATION_BASE, type Scenario } from "./shared";
-import { loadPersisted, savePersisted, valuationStorageKey } from "@/lib/storage";
+import { loadPersisted, loadPersistedWithBackend, savePersisted, valuationStorageKey } from "@/lib/storage";
 import { ScenarioColumnHeader, ScenarioError } from "./ScenarioLayout";
 import { useScenarioValuation } from "./useScenarioValuation";
 
@@ -59,23 +60,39 @@ export function ResidualIncomeForm({ companyData }: { companyData: DetailedCompa
   const ticker = companyData.profile.symbol.toUpperCase();
   const storageKey = valuationStorageKey(ticker, "residual-income");
   const [hasHydrated, setHasHydrated] = useState(false);
+  const { status } = useAuth();
+  const isAuthed = status === "authenticated";
 
   useEffect(() => {
-    const persisted = loadPersisted(storageKey);
+    let cancelled = false;
+    async function hydrate() {
+      let persisted = null as ReturnType<typeof loadPersisted>;
+      if (isAuthed) {
+        persisted = await loadPersistedWithBackend(storageKey, ticker, "residual-income");
+      }
+      if (!persisted) persisted = loadPersisted(storageKey);
     if (!persisted || !persisted.shared || !persisted.assumptions) return;
     try {
       const shared = persisted.shared as Record<string, unknown>;
-      if (typeof shared.years === "number" && (projectionOptions as readonly number[]).includes(shared.years)) setYears(shared.years);
-      if (typeof shared.costOfEquity === "string") setCostOfEquity(shared.costOfEquity);
-      if (typeof shared.terminalGrowthRate === "string") setTerminalGrowthRate(shared.terminalGrowthRate);
-      if (typeof shared.dividendPayoutRatio === "string") setDividendPayoutRatio(shared.dividendPayoutRatio);
-      const a = persisted.assumptions as Record<Scenario, RimAssumption>;
-      if (a.bear && a.base && a.bull && typeof a.bear.returnOnEquity === "string") {
-        setAssumptions(a as Record<Scenario, RimAssumption>);
+      if (shared.years !== undefined) { const y = Number(shared.years); if ((projectionOptions as readonly number[]).includes(y)) setYears(y); }
+      if (shared.costOfEquity !== undefined) setCostOfEquity(String(shared.costOfEquity));
+      if (shared.terminalGrowthRate !== undefined) setTerminalGrowthRate(String(shared.terminalGrowthRate));
+      if (shared.dividendPayoutRatio !== undefined) setDividendPayoutRatio(String(shared.dividendPayoutRatio));
+      const a = persisted.assumptions as Record<Scenario, any>;
+      if (a.bear && a.base && a.bull && a.bear.returnOnEquity !== undefined) {
+        const toStr = (v: unknown) => String(v);
+        setAssumptions({
+          bear: { returnOnEquity: toStr(a.bear.returnOnEquity) },
+          base: { returnOnEquity: toStr(a.base.returnOnEquity) },
+          bull: { returnOnEquity: toStr(a.bull.returnOnEquity) },
+        });
       }
-      setHasHydrated(true);
+      if (!cancelled) setHasHydrated(true);
     } catch {}
-  }, [storageKey]);
+    }
+    void hydrate();
+    return () => { cancelled = true; };
+  }, [storageKey, isAuthed, ticker]);
 
   const currentPrice = numericValue(priceInput);
   const bookValuePerShare = numericValue(bvpsInput);
@@ -112,7 +129,7 @@ export function ResidualIncomeForm({ companyData }: { companyData: DetailedCompa
       yearsToProject: years,
       terminalGrowthRate: sharedTerminalGrowthRate,
     });
-    const data = await calculate(`${VALUATION_BASE}/residual-income/scenarios`, {
+    const data = await calculate(`${VALUATION_BASE}/residual-income/scenarios?ticker=${encodeURIComponent(ticker)}`, {
       bear: build(assumptions.bear),
       base: build(assumptions.base),
       bull: build(assumptions.bull),

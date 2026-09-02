@@ -4,10 +4,11 @@ import { Loader2 } from "lucide-react";
 
 import type { DCFResponse, DetailedCompanyResponse } from "@/lib/company";
 import { formatCurrency, formatLargeNumbers, formatSignedPercentage } from "@/lib/formatters";
+import { useAuth } from "@/lib/auth-context";
 import { EditableField, numericValue, projectionOptions, resultTone, SCENARIOS, VALUATION_BASE, type Scenario } from "./valuation/shared";
 import { ScenarioColumnHeader, ScenarioError } from "./valuation/ScenarioLayout";
 import { useScenarioValuation } from "./valuation/useScenarioValuation";
-import { loadPersisted, savePersisted, valuationStorageKey } from "@/lib/storage";
+import { loadPersisted, loadPersistedWithBackend, savePersisted, valuationStorageKey } from "@/lib/storage";
 
 type DcfAssumption = {
   revenueGrowthRate: string;
@@ -64,22 +65,38 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
   const ticker = companyData.profile.symbol.toUpperCase();
   const storageKey = valuationStorageKey(ticker, "dcf");
   const [hasHydrated, setHasHydrated] = useState(false);
+  const { status } = useAuth();
+  const isAuthed = status === "authenticated";
 
   useEffect(() => {
-    const persisted = loadPersisted(storageKey);
+    let cancelled = false;
+    async function hydrate() {
+      let persisted = null as ReturnType<typeof loadPersisted>;
+      if (isAuthed) {
+        persisted = await loadPersistedWithBackend(storageKey, ticker, "dcf");
+      }
+      if (!persisted) persisted = loadPersisted(storageKey);
     if (!persisted || !persisted.shared || !persisted.assumptions) return;
     try {
-      const shared = persisted.shared as { years?: number; discountRate?: string; terminalGrowthRate?: string };
-      if (typeof shared.years === "number" && (projectionOptions as readonly number[]).includes(shared.years)) setYears(shared.years);
-      if (typeof shared.discountRate === "string") setDiscountRate(shared.discountRate);
-      if (typeof shared.terminalGrowthRate === "string") setTerminalGrowthRate(shared.terminalGrowthRate);
-      const a = persisted.assumptions as Record<Scenario, DcfAssumption>;
-      if (a.bear && a.base && a.bull && typeof a.bear.revenueGrowthRate === "string" && typeof a.bear.fcfMargin === "string" && typeof a.bear.sharesGrowth === "string") {
-        setAssumptions(a);
+      const shared = persisted.shared as Record<string, unknown>;
+      if (shared.years !== undefined) { const y = Number(shared.years); if ((projectionOptions as readonly number[]).includes(y)) setYears(y); }
+      if (shared.discountRate !== undefined) setDiscountRate(String(shared.discountRate));
+      if (shared.terminalGrowthRate !== undefined) setTerminalGrowthRate(String(shared.terminalGrowthRate));
+      const a = persisted.assumptions as Record<Scenario, any>;
+      if (a.bear && a.base && a.bull && a.bear.revenueGrowthRate !== undefined) {
+        const toStr = (v: unknown) => String(v);
+        setAssumptions({
+          bear: { revenueGrowthRate: toStr(a.bear.revenueGrowthRate), fcfMargin: toStr(a.bear.fcfMargin), sharesGrowth: toStr(a.bear.sharesGrowth) },
+          base: { revenueGrowthRate: toStr(a.base.revenueGrowthRate), fcfMargin: toStr(a.base.fcfMargin), sharesGrowth: toStr(a.base.sharesGrowth) },
+          bull: { revenueGrowthRate: toStr(a.bull.revenueGrowthRate), fcfMargin: toStr(a.bull.fcfMargin), sharesGrowth: toStr(a.bull.sharesGrowth) },
+        });
       }
-      setHasHydrated(true);
+      if (!cancelled) setHasHydrated(true);
     } catch {}
-  }, [storageKey]);
+    }
+    void hydrate();
+    return () => { cancelled = true; };
+  }, [storageKey, isAuthed, ticker]);
 
   function updateAssumption(scenario: Scenario, field: keyof DcfAssumption, value: string) {
     setAssumptions((prev) => ({ ...prev, [scenario]: { ...prev[scenario], [field]: value } }));
@@ -102,7 +119,7 @@ export function DcfForm({ companyData }: { companyData: DetailedCompanyResponse 
       discountRate: sharedDiscountRate,
       terminalGrowthRate: sharedTerminalGrowthRate,
     });
-    const data = await calculate(`${VALUATION_BASE}/dcf/scenarios`, {
+    const data = await calculate(`${VALUATION_BASE}/dcf/scenarios?ticker=${encodeURIComponent(ticker)}`, {
       bear: build(assumptions.bear),
       base: build(assumptions.base),
       bull: build(assumptions.bull),

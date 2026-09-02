@@ -4,8 +4,9 @@ import { Loader2 } from "lucide-react";
 
 import type { DetailedCompanyResponse, DNIResponse } from "@/lib/company";
 import { formatCurrency, formatLargeNumbers, formatSignedPercentage } from "@/lib/formatters";
+import { useAuth } from "@/lib/auth-context";
 import { EditableField, numericValue, projectionOptions, resultTone, SCENARIOS, VALUATION_BASE, type Scenario } from "./shared";
-import { loadPersisted, savePersisted, valuationStorageKey } from "@/lib/storage";
+import { loadPersisted, loadPersistedWithBackend, savePersisted, valuationStorageKey } from "@/lib/storage";
 import { ScenarioColumnHeader, ScenarioError } from "./ScenarioLayout";
 import { useScenarioValuation } from "./useScenarioValuation";
 
@@ -49,22 +50,38 @@ export function DniForm({ companyData }: { companyData: DetailedCompanyResponse 
   const ticker = companyData.profile.symbol.toUpperCase();
   const storageKey = valuationStorageKey(ticker, "dni");
   const [hasHydrated, setHasHydrated] = useState(false);
+  const { status } = useAuth();
+  const isAuthed = status === "authenticated";
 
   useEffect(() => {
-    const persisted = loadPersisted(storageKey);
+    let cancelled = false;
+    async function hydrate() {
+      let persisted = null as ReturnType<typeof loadPersisted>;
+      if (isAuthed) {
+        persisted = await loadPersistedWithBackend(storageKey, ticker, "dni");
+      }
+      if (!persisted) persisted = loadPersisted(storageKey);
     if (!persisted || !persisted.shared || !persisted.assumptions) return;
     try {
       const shared = persisted.shared as Record<string, unknown>;
-      if (typeof shared.years === "number" && (projectionOptions as readonly number[]).includes(shared.years)) setYears(shared.years);
-      if (typeof shared.discountRate === "string") setDiscountRate(shared.discountRate);
-      if (typeof shared.terminalGrowthRate === "string") setTerminalGrowthRate(shared.terminalGrowthRate);
-      const a = persisted.assumptions as Record<Scenario, DniAssumption>;
-      if (a.bear && a.base && a.bull && typeof a.bear.revenueGrowthRate === "string" && typeof a.bear.netMargin === "string" && typeof a.bear.sharesGrowth === "string") {
-        setAssumptions(a as Record<Scenario, DniAssumption>);
+      if (shared.years !== undefined) { const y = Number(shared.years); if ((projectionOptions as readonly number[]).includes(y)) setYears(y); }
+      if (shared.discountRate !== undefined) setDiscountRate(String(shared.discountRate));
+      if (shared.terminalGrowthRate !== undefined) setTerminalGrowthRate(String(shared.terminalGrowthRate));
+      const a = persisted.assumptions as Record<Scenario, any>;
+      if (a.bear && a.base && a.bull && a.bear.revenueGrowthRate !== undefined) {
+        const toStr = (v: unknown) => String(v);
+        setAssumptions({
+          bear: { revenueGrowthRate: toStr(a.bear.revenueGrowthRate), netMargin: toStr(a.bear.netMargin), sharesGrowth: toStr(a.bear.sharesGrowth) },
+          base: { revenueGrowthRate: toStr(a.base.revenueGrowthRate), netMargin: toStr(a.base.netMargin), sharesGrowth: toStr(a.base.sharesGrowth) },
+          bull: { revenueGrowthRate: toStr(a.bull.revenueGrowthRate), netMargin: toStr(a.bull.netMargin), sharesGrowth: toStr(a.bull.sharesGrowth) },
+        });
       }
-      setHasHydrated(true);
+      if (!cancelled) setHasHydrated(true);
     } catch {}
-  }, [storageKey]);
+    }
+    void hydrate();
+    return () => { cancelled = true; };
+  }, [storageKey, isAuthed, ticker]);
 
   const revenue = numericValue(revenueInput);
   const sharesOutstanding = numericValue(sharesOutstandingInput);
@@ -106,7 +123,7 @@ export function DniForm({ companyData }: { companyData: DetailedCompanyResponse 
       discountRate: sharedDiscountRate,
       terminalGrowthRate: sharedTerminalGrowthRate,
     });
-    const data = await calculate(`${VALUATION_BASE}/dni/scenarios`, { bear: build(assumptions.bear), base: build(assumptions.base), bull: build(assumptions.bull) });
+    const data = await calculate(`${VALUATION_BASE}/dni/scenarios?ticker=${encodeURIComponent(ticker)}`, { bear: build(assumptions.bear), base: build(assumptions.base), bull: build(assumptions.bull) });
     if (data && (data.bear || data.base || data.bull)) {
       savePersisted(storageKey, {
         v: 1,

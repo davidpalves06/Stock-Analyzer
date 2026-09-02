@@ -17,6 +17,7 @@ const (
 
 // Claims are the identity claims embedded in authentication tokens.
 type Claims struct {
+	UserID   int64  `json:"userID"`
 	Type     string `json:"type"`
 	Username string `json:"username"`
 	Email    string `json:"email"`
@@ -52,12 +53,12 @@ func NewManager(secret string, accessTTL, refreshTTL time.Duration) (*Manager, e
 }
 
 // CreateSession signs a short-lived access token and a long-lived refresh token.
-func (manager *Manager) CreateSession(username, email string) (Session, error) {
-	access, err := manager.generate(username, email, AccessType, manager.accessTTL)
+func (manager *Manager) CreateSession(userID int64, username, email string) (Session, error) {
+	access, err := manager.generate(userID, username, email, AccessType, manager.accessTTL)
 	if err != nil {
 		return Session{}, err
 	}
-	refresh, err := manager.generate(username, email, RefreshType, manager.refreshTTL)
+	refresh, err := manager.generate(userID, username, email, RefreshType, manager.refreshTTL)
 	if err != nil {
 		return Session{}, err
 	}
@@ -69,9 +70,10 @@ func (manager *Manager) CreateSession(username, email string) (Session, error) {
 	}, nil
 }
 
-func (manager *Manager) generate(username, email, tokenType string, ttl time.Duration) (string, error) {
+func (manager *Manager) generate(userID int64, username, email, tokenType string, ttl time.Duration) (string, error) {
 	now := time.Now()
 	claims := Claims{
+		UserID:   userID,
 		Type:     tokenType,
 		Username: username,
 		Email:    email,

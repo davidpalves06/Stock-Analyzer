@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -40,15 +39,14 @@ func NewUserRepository(db QueryRower) (*UserRepository, error) {
 }
 
 func (repository *UserRepository) CreateUser(ctx context.Context, user model.User) (model.User, error) {
-	id := uuid.New()
 	const query = `
-INSERT INTO users (id, username, email, password)
-VALUES ($1, $2, $3, $4)
+INSERT INTO users (username, email, password)
+VALUES ($1, $2, $3)
 RETURNING id, username, email, password, created_at, modified_at, deleted, deleted_at, last_login_at`
 
 	var created model.User
 	username := strings.ToLower(strings.TrimSpace(user.Username))
-	err := repository.db.QueryRow(ctx, query, id, username, user.Email, user.Password).Scan(
+	err := repository.db.QueryRow(ctx, query, username, user.Email, user.Password).Scan(
 		&created.ID,
 		&created.Username,
 		&created.Email,
@@ -109,7 +107,7 @@ WHERE %s AND deleted = FALSE`, whereClause)
 	return user, nil
 }
 
-func (repository *UserRepository) UpdateLastLogin(ctx context.Context, id uuid.UUID, lastLoginAt time.Time) error {
+func (repository *UserRepository) UpdateLastLogin(ctx context.Context, id int64, lastLoginAt time.Time) error {
 	const query = `UPDATE users SET last_login_at = $2 WHERE id = $1`
 	_, err := repository.db.Exec(ctx, query, id, lastLoginAt)
 	if err != nil {
